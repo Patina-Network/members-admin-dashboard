@@ -1,5 +1,5 @@
 /**
- * See https://github.com/Patina-Network/members-admin-dashboard/blob/main/.github/scripts/src/test/index.ts
+ * See https://github.com/Patina-Network/members-admin-dashboard/blob/main/.ci/scripts/src/test/index.ts
  * for test exclusion usages.
  */
 

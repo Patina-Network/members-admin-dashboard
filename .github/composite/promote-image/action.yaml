@@ -18,4 +18,4 @@ runs:
   steps:
     - name: Promote image
       shell: bash
-      run: bun run .github/scripts/src/promote-image --releaseTag "${{ inputs.RELEASE_TAG }}" --sha "${{ inputs.SHA }}" --arch "${{ inputs.ARCH }}"
+      run: bun run .ci/scripts/src/promote-image --releaseTag "${{ inputs.RELEASE_TAG }}" --sha "${{ inputs.SHA }}" --arch "${{ inputs.ARCH }}"

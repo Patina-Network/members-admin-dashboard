@@ -1,6 +1,7 @@
 .git
 target
 .github
+.ci
 frontend/node_modules
 frontend/dist
 frontend/src/lib/api/generated
