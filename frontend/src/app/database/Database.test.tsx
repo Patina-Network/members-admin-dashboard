@@ -1417,7 +1417,7 @@ describe("archive members", () => {
   });
 
   it("keeps the selection across pages and archives it after confirmation", async () => {
-    vi.mocked(list).mockResolvedValue(memberList(members));
+    mockMemberPages(members);
     vi.mocked(archiveMany).mockResolvedValue(archiveResult([2, 11, 12]));
 
     renderPage();
@@ -1438,7 +1438,9 @@ describe("archive members", () => {
     await user.click(
       screen.getByRole("checkbox", { name: "Select all members on this page" }),
     );
-    expect(screen.getByText("3 members selected")).toBeInTheDocument();
+    expect(
+      screen.getByText("3 members selected (1 not on this page)"),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("checkbox", { name: "Select member 11" }),
     ).toBeChecked();
@@ -1469,13 +1471,13 @@ describe("archive members", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    expect(screen.getByText("3 members selected")).toBeInTheDocument();
+    expect(
+      screen.getByText("3 members selected (2 not on this page)"),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Archive selected" }));
-    vi.mocked(list).mockResolvedValue(
-      memberList(
-        members.filter(({ member_id }) => ![2, 11, 12].includes(member_id)),
-      ),
+    mockMemberPages(
+      members.filter(({ member_id }) => ![2, 11, 12].includes(member_id)),
     );
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
@@ -1493,8 +1495,8 @@ describe("archive members", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows how many selected members are hidden by filters", async () => {
-    vi.mocked(list).mockResolvedValue(memberList(members));
+  it("counts selected members that are not on the current page", async () => {
+    mockMemberPages(members);
 
     renderPage();
     const user = userEvent.setup();
@@ -1504,17 +1506,17 @@ describe("archive members", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select member 2" }));
     expect(screen.getByText("2 members selected")).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Search by first name"), "First2");
+    await user.type(screen.getByLabelText("Search members"), "First2");
     expect(
-      screen.getByText("2 members selected (1 hidden by filters)"),
+      await screen.findByText("2 members selected (1 not on this page)"),
     ).toBeInTheDocument();
 
-    await user.clear(screen.getByLabelText("Search by first name"));
-    expect(screen.getByText("2 members selected")).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Search members"));
+    expect(await screen.findByText("2 members selected")).toBeInTheDocument();
   });
 
   it("deselects rows, a whole page, and everything", async () => {
-    vi.mocked(list).mockResolvedValue(memberList(members));
+    mockMemberPages(members);
 
     renderPage();
     const user = userEvent.setup();
@@ -1546,7 +1548,7 @@ describe("archive members", () => {
   });
 
   it("keeps failed members listed and selected after a partial failure", async () => {
-    vi.mocked(list).mockResolvedValue(memberList(members));
+    mockMemberPages(members);
     vi.mocked(archiveMany).mockResolvedValue(
       archiveResult([1], [{ member_id: 2, error: "NotFound: gone" }]),
     );
@@ -1559,7 +1561,7 @@ describe("archive members", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select member 2" }));
     await user.click(screen.getByRole("button", { name: "Archive selected" }));
 
-    vi.mocked(list).mockResolvedValue(memberList(members.slice(1)));
+    mockMemberPages(members.slice(1));
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1573,7 +1575,7 @@ describe("archive members", () => {
   });
 
   it("blocks duplicate writes and keeps the selection when the result is uncertain", async () => {
-    vi.mocked(list).mockResolvedValue(memberList(members));
+    mockMemberPages(members);
     const pending = deferred<{
       data: undefined;
       error: { error: string };

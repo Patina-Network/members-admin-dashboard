@@ -39,40 +39,32 @@ export default function DatabasePage() {
     currentPage,
     pageCount,
     visibleMembers,
-    matchingMembers,
     matchingCount,
     hasSearch,
     showCreatedMember,
   } = useMemberTable();
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<Member | null>(null);
-  const [archivingIds, setArchivingIds] = useState<number[]>([]);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [archivingMembers, setArchivingMembers] = useState<Member[]>([]);
+  const [selected, setSelected] = useState<Map<number, Member>>(new Map());
 
-  const allMembers = members.data?.members ?? [];
-  const archivingMembers = allMembers.filter((member) =>
-    archivingIds.includes(member.member_id),
-  );
-  const selectedMembers = allMembers.filter((member) =>
-    selectedIds.has(member.member_id),
-  );
-  const hiddenSelected =
-    selectedMembers.length -
-    matchingMembers.filter((member) => selectedIds.has(member.member_id))
-      .length;
+  const selectedMembers = [...selected.values()];
   const selectedOnPage = visibleMembers.filter((member) =>
-    selectedIds.has(member.member_id),
+    selected.has(member.member_id),
   ).length;
+  const hiddenSelected = selectedMembers.length - selectedOnPage;
   const pageSelected =
     visibleMembers.length > 0 && selectedOnPage === visibleMembers.length;
 
-  const select = (targets: Member[], selected: boolean) =>
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      for (const { member_id } of targets) {
-        if (selected) next.add(member_id);
-        else next.delete(member_id);
+  const select = (targets: Member[], checked: boolean) =>
+    setSelected((current) => {
+      const next = new Map(current);
+
+      for (const member of targets) {
+        if (checked) next.set(member.member_id, member);
+        else next.delete(member.member_id);
       }
+
       return next;
     });
 
@@ -151,14 +143,20 @@ export default function DatabasePage() {
       {archivingMembers.length > 0 && (
         <ArchiveMembersModal
           members={archivingMembers}
-          onArchived={(memberIds) =>
-            setSelectedIds((current) => {
-              const next = new Set(current);
-              for (const memberId of memberIds) next.delete(memberId);
-              return next;
-            })
-          }
-          onClose={() => setArchivingIds([])}
+          onArchived={(memberIds) => {
+            const archived = new Set(memberIds);
+
+            setSelected(
+              (current) =>
+                new Map(
+                  [...current].filter(([memberId]) => !archived.has(memberId)),
+                ),
+            );
+            setArchivingMembers((current) =>
+              current.filter((member) => !archived.has(member.member_id)),
+            );
+          }}
+          onClose={() => setArchivingMembers([])}
         />
       )}
       {selectedMembers.length > 0 && (
@@ -166,19 +164,19 @@ export default function DatabasePage() {
           <Text size="sm" role="status">
             {selectedMembers.length}{" "}
             {selectedMembers.length === 1 ? "member" : "members"} selected
-            {hiddenSelected > 0 && ` (${hiddenSelected} hidden by filters)`}
+            {hiddenSelected > 0 && ` (${hiddenSelected} not on this page)`}
           </Text>
           <Button
             color="red"
             size="xs"
-            onClick={() => setArchivingIds([...selectedIds])}
+            onClick={() => setArchivingMembers(selectedMembers)}
           >
             Archive selected
           </Button>
           <Button
             variant="subtle"
             size="xs"
-            onClick={() => setSelectedIds(new Set())}
+            onClick={() => setSelected(new Map())}
           >
             Clear selection
           </Button>
@@ -247,7 +245,7 @@ export default function DatabasePage() {
                 key={member.member_id}
                 member={member}
                 expanded={expandedId === member.member_id}
-                selected={selectedIds.has(member.member_id)}
+                selected={selected.has(member.member_id)}
                 onSelect={(selected) => select([member], selected)}
                 onToggle={() =>
                   setExpandedId((current) =>
@@ -255,7 +253,7 @@ export default function DatabasePage() {
                   )
                 }
                 onEdit={setEditing}
-                onArchive={(target) => setArchivingIds([target.member_id])}
+                onArchive={(target) => setArchivingMembers([target])}
               />
             ))}
             {!loading && matchingCount === 0 && (

@@ -8,7 +8,7 @@ import type { Member } from "@/lib/api/generated/types.gen";
 
 import { listQueryKey } from "@/lib/api/generated/@tanstack/react-query.gen";
 import {
-  archive,
+  archiveMany,
   bulkImport,
   create,
   currentSession,
@@ -17,14 +17,14 @@ import {
 } from "@/lib/api/generated/sdk.gen";
 import {
   useAddMemberMutation,
-  useArchiveMemberMutation,
+  useArchiveMembersMutation,
   useBulkImportMembersMutation,
   useMembersQuery,
   useUpdateMemberMutation,
 } from "@/lib/api/queries/members";
 
 vi.mock("@/lib/api/generated/sdk.gen", () => ({
-  archive: vi.fn(),
+  archiveMany: vi.fn(),
   bulkImport: vi.fn(),
   create: vi.fn(),
   currentSession: vi.fn(),
@@ -252,21 +252,24 @@ it("refetches search membership after editing a member", async () => {
 
 it("does not decrement an archive already reflected in the cache", async () => {
   const { client, wrapper } = setup();
-  vi.mocked(archive).mockImplementation(async () => {
+  vi.mocked(archiveMany).mockImplementation(async () => {
     client.setQueryData(key, {
       members: [{ ...member, member_id: 99 }],
       total: 1,
     });
+
     return {
-      data: undefined,
-      request: new Request("http://localhost/api/members/42"),
-      response: new Response(null, { status: 204 }),
+      data: { archived: [42], failed: [] },
+      request: new Request("http://localhost/api/members/archive"),
+      response: new Response(null, { status: 200 }),
     };
   });
-  const { result } = renderHook(useArchiveMemberMutation, { wrapper });
+
+  const { result } = renderHook(useArchiveMembersMutation, { wrapper });
   await act(async () => {
-    await result.current.mutateAsync(42);
+    await result.current.mutateAsync([42]);
   });
+
   expect(client.getQueryData(key)).toMatchObject({ total: 1 });
 });
 
@@ -299,10 +302,10 @@ it.each(["archive", "import"] as const)(
     });
     const cached = { members: [member], total: 5 };
     client.setQueryData(searchKey, cached);
-    vi.mocked(archive).mockResolvedValue({
-      request: new Request("http://localhost/api/members/42"),
-      response: new Response(null, { status: 204 }),
-      data: undefined,
+    vi.mocked(archiveMany).mockResolvedValue({
+      data: { archived: [42], failed: [] },
+      request: new Request("http://localhost/api/members/archive"),
+      response: new Response(null, { status: 200 }),
     });
     vi.mocked(bulkImport).mockResolvedValue({
       data: {
@@ -317,13 +320,13 @@ it.each(["archive", "import"] as const)(
     } as Awaited<ReturnType<typeof bulkImport>>);
     const { result } = renderHook(
       () => ({
-        archive: useArchiveMemberMutation(),
+        archive: useArchiveMembersMutation(),
         bulk: useBulkImportMembersMutation(),
       }),
       { wrapper },
     );
     await act(async () => {
-      if (action === "archive") await result.current.archive.mutateAsync(42);
+      if (action === "archive") await result.current.archive.mutateAsync([42]);
       else
         await result.current.bulk.mutateAsync({ mode: "upsert", members: [] });
     });

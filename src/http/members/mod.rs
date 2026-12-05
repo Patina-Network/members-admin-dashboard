@@ -316,6 +316,7 @@ pub struct MemberListQuery {
 fn default_page() -> u32 {
     1
 }
+
 fn default_page_size() -> u32 {
     10
 }
@@ -335,9 +336,11 @@ pub async fn list<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
     query: Result<Query<MemberListQuery>, QueryRejection>,
 ) -> Result<ListResponse, UpstreamError> {
     let Query(query) = query.map_err(|_| UpstreamError::InvalidArgument)?;
+
     if query.page == 0 || !(1..=100).contains(&query.page_size) || query.query.trim().len() > 256 {
         return Err(UpstreamError::InvalidArgument);
     }
+
     let roles = if query.roles.is_empty() {
         Vec::new()
     } else {
@@ -352,18 +355,21 @@ pub async fn list<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
             })
             .collect::<Result<Vec<_>, _>>()?
     };
+
     let response = grpc::call(
-        GrpcMethod::SearchMembers,
+        GrpcMethod::ListMembers,
         timeout,
-        members::SearchMembersRequest {
+        members::ListMembersRequest {
             query: query.query.trim().to_owned(),
             roles,
             page: query.page,
-            page_size: query.page_size,
+            page_size: query.page_size as i32,
+            ..Default::default()
         },
-        |request| async { client.search_members(request).await },
+        |request| async { client.list_members(request).await },
     )
     .await?;
+
     Ok(ListResponse::Success(MemberList {
         members: response.members.into_iter().map(Member::from).collect(),
         total: response.total,
@@ -371,7 +377,7 @@ pub async fn list<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
         pages: response.pages,
         has_next_page: response.has_next_page,
         page: response.page,
-        page_size: response.page_size,
+        page_size: query.page_size,
     }))
 }
 
@@ -473,8 +479,8 @@ mod tests {
         })
     }
 
-    fn page(ids: &[i32]) -> Outcome<members::SearchMembersResponse> {
-        Outcome::Reply(members::SearchMembersResponse {
+    fn page(ids: &[i32]) -> Outcome<members::ListMembersResponse> {
+        Outcome::Reply(members::ListMembersResponse {
             members: ids
                 .iter()
                 .map(|&member_id| members::Member {
@@ -488,7 +494,7 @@ mod tests {
             pages: u64::from(!ids.is_empty()),
             has_next_page: false,
             page: 1,
-            page_size: 10,
+            ..Default::default()
         })
     }
 
@@ -507,12 +513,12 @@ mod tests {
     }
 
     async fn list_reply(
-        page: Outcome<members::SearchMembersResponse>,
+        page: Outcome<members::ListMembersResponse>,
         query: Result<Query<super::MemberListQuery>, QueryRejection>,
     ) -> Response {
         super::list(
             api_with_timeout(
-                FakeMembers::search_pages([page]),
+                FakeMembers::pages([page]),
                 FakeAdmin::default(),
                 Duration::from_secs(1),
             ),
@@ -1495,7 +1501,7 @@ mod tests {
 
     #[tokio::test]
     async fn forwards_one_search_page_without_collecting_or_filtering() {
-        let client = FakeMembers::search_pages([Outcome::Reply(members::SearchMembersResponse {
+        let client = FakeMembers::pages([Outcome::Reply(members::ListMembersResponse {
             members: vec![members::Member {
                 member_id: 42,
                 ..Default::default()
@@ -1505,7 +1511,7 @@ mod tests {
             pages: 3,
             has_next_page: true,
             page: 2,
-            page_size: 10,
+            ..Default::default()
         })]);
         let response = super::list(
             api_with_timeout(client.clone(), FakeAdmin::default(), Duration::from_secs(1)),
@@ -1518,7 +1524,7 @@ mod tests {
         .await
         .unwrap()
         .into_response();
-        let requests = sent(&client.search_requests);
+        let requests = sent(&client.list_requests);
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].query, "alice");
         assert_eq!(requests[0].page, 2);
@@ -1555,13 +1561,13 @@ mod tests {
             )
             .await;
             assert!(matches!(result, Err(UpstreamError::InvalidArgument)));
-            assert!(sent(&client.search_requests).is_empty());
+            assert!(sent(&client.list_requests).is_empty());
         }
     }
 
     #[tokio::test]
     async fn paginated_search_obeys_deadline() {
-        let client = FakeMembers::search_pages([Outcome::Hang]);
+        let client = FakeMembers::pages([Outcome::Hang]);
         let result = super::list(
             api_with_timeout(
                 client.clone(),
@@ -1572,6 +1578,6 @@ mod tests {
         )
         .await;
         assert!(matches!(result, Err(UpstreamError::Timeout)));
-        assert_eq!(sent(&client.search_requests).len(), 1);
+        assert_eq!(sent(&client.list_requests).len(), 1);
     }
 }
