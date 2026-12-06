@@ -40,11 +40,6 @@ where
 }
 
 pub trait MembersGrpcClient: Clone + Send + Sync + 'static {
-    fn get_member(
-        &mut self,
-        request: Request<members::GetMemberRequest>,
-    ) -> impl Future<Output = Result<Response<members::GetMemberResponse>, Status>> + Send;
-
     fn list_members(
         &mut self,
         request: Request<members::ListMembersRequest>,
@@ -62,13 +57,6 @@ pub trait MembersGrpcClient: Clone + Send + Sync + 'static {
 }
 
 impl MembersGrpcClient for MembersServiceClient<Channel> {
-    async fn get_member(
-        &mut self,
-        request: Request<members::GetMemberRequest>,
-    ) -> Result<Response<members::GetMemberResponse>, Status> {
-        MembersServiceClient::get_member(self, request).await
-    }
-
     async fn list_members(
         &mut self,
         request: Request<members::ListMembersRequest>,
@@ -97,11 +85,6 @@ pub trait MembersAdminGrpcClient: Clone + Send + Sync + 'static {
         request: Request<members::GetMemberRequest>,
     ) -> impl Future<Output = Result<Response<admin::GetSensitiveMemberResponse>, Status>> + Send;
 
-    fn list_sensitive_members(
-        &mut self,
-        request: Request<members::ListMembersRequest>,
-    ) -> impl Future<Output = Result<Response<admin::ListSensitiveMembersResponse>, Status>> + Send;
-
     fn create_member(
         &mut self,
         request: Request<admin::CreateMemberRequest>,
@@ -124,13 +107,6 @@ impl MembersAdminGrpcClient for MembersAdminServiceClient<Channel> {
         request: Request<members::GetMemberRequest>,
     ) -> Result<Response<admin::GetSensitiveMemberResponse>, Status> {
         MembersAdminServiceClient::get_sensitive_member(self, request).await
-    }
-
-    async fn list_sensitive_members(
-        &mut self,
-        request: Request<members::ListMembersRequest>,
-    ) -> Result<Response<admin::ListSensitiveMembersResponse>, Status> {
-        MembersAdminServiceClient::list_sensitive_members(self, request).await
     }
 
     async fn create_member(
@@ -166,8 +142,8 @@ pub(crate) mod fake {
         self,
         admin::{
             BulkMemberOperationsRequest, BulkMemberOperationsResponse, CreateMemberRequest,
-            CreateMemberResponse, GetSensitiveMemberResponse, ListSensitiveMembersResponse,
-            UpdateMemberRequest, UpdateMemberResponse,
+            CreateMemberResponse, GetSensitiveMemberResponse, UpdateMemberRequest,
+            UpdateMemberResponse,
         },
     };
     use tonic::{Code, Request, Response, Status};
@@ -239,13 +215,6 @@ pub(crate) mod fake {
             respond(self.get_response.clone(), "get_sensitive_member").await
         }
 
-        async fn list_sensitive_members(
-            &mut self,
-            _: Request<members::ListMembersRequest>,
-        ) -> Result<Response<ListSensitiveMembersResponse>, Status> {
-            panic!("unexpected call to list_sensitive_members")
-        }
-
         async fn create_member(
             &mut self,
             request: Request<CreateMemberRequest>,
@@ -283,20 +252,6 @@ pub(crate) mod fake {
         }
     }
 
-    /// Fake [`MembersGrpcClient`]. `list_members` returns queued pages in order; requests are recorded.
-    ///
-    /// ```ignore
-    /// let members = FakeMembers::pages([Outcome::Fail(Code::Unavailable)]);
-    ///
-    /// let mut client = members.clone();
-    /// let result = call(timeout, ListMembersRequest::default(), |request| async move {
-    ///     client.list_members(request).await
-    /// })
-    /// .await;
-    ///
-    /// assert!(matches!(result, Err(UpstreamError::Unavailable)));
-    /// assert_eq!(sent(&members.list_requests).len(), 1);
-    /// ```
     #[derive(Clone, Default)]
     pub(crate) struct FakeMembers {
         pub(crate) list_requests: Arc<Mutex<Vec<members::ListMembersRequest>>>,
@@ -319,18 +274,11 @@ pub(crate) mod fake {
     }
 
     impl MembersGrpcClient for FakeMembers {
-        async fn get_member(
-            &mut self,
-            _: Request<members::GetMemberRequest>,
-        ) -> Result<Response<members::GetMemberResponse>, Status> {
-            panic!("unexpected call to get_member")
-        }
-
         async fn list_members(
             &mut self,
             request: Request<members::ListMembersRequest>,
         ) -> Result<Response<members::ListMembersResponse>, Status> {
-            assert!(request.metadata().contains_key("grpc-timeout"));
+            assert_deadline(&request);
             self.list_requests
                 .lock()
                 .unwrap()

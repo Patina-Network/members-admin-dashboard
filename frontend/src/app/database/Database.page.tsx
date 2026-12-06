@@ -20,18 +20,17 @@ import type { Member } from "@/lib/api/generated/types.gen";
 import AddMembersModal from "@/app/database/_components/forms/AddMembersModal";
 import ArchiveMembersModal from "@/app/database/_components/forms/ArchiveMembersModal";
 import EditMemberModal from "@/app/database/_components/forms/EditMemberModal";
-import {
-  membersPerPage,
-  useMemberTable,
-} from "@/app/database/_components/shared/hook";
+import { useMemberTable } from "@/app/database/_components/shared/hook";
 import MembersTableSkeleton from "@/app/database/_components/table/MembersTableSkeleton";
 import MemberTableRow from "@/app/database/_components/table/MemberTableRow";
 import RoleFilter from "@/app/database/_components/table/RoleFilter";
+import { membersPerPage } from "@/lib/api/queries/members";
 
 export default function DatabasePage() {
   const [opened, { open, close }] = useDisclosure(false);
   const {
     members,
+    loading,
     search,
     setSearch,
     roles,
@@ -40,40 +39,32 @@ export default function DatabasePage() {
     currentPage,
     pageCount,
     visibleMembers,
-    matchingMembers,
     matchingCount,
     hasSearch,
     showCreatedMember,
   } = useMemberTable();
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<Member | null>(null);
-  const [archivingIds, setArchivingIds] = useState<number[]>([]);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [archivingMembers, setArchivingMembers] = useState<Member[]>([]);
+  const [selected, setSelected] = useState<Map<number, Member>>(new Map());
 
-  const allMembers = members.data?.members ?? [];
-  const archivingMembers = allMembers.filter((member) =>
-    archivingIds.includes(member.member_id),
-  );
-  const selectedMembers = allMembers.filter((member) =>
-    selectedIds.has(member.member_id),
-  );
-  const hiddenSelected =
-    selectedMembers.length -
-    matchingMembers.filter((member) => selectedIds.has(member.member_id))
-      .length;
+  const selectedMembers = [...selected.values()];
   const selectedOnPage = visibleMembers.filter((member) =>
-    selectedIds.has(member.member_id),
+    selected.has(member.member_id),
   ).length;
+  const hiddenSelected = selectedMembers.length - selectedOnPage;
   const pageSelected =
     visibleMembers.length > 0 && selectedOnPage === visibleMembers.length;
 
-  const select = (targets: Member[], selected: boolean) =>
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      for (const { member_id } of targets) {
-        if (selected) next.add(member_id);
-        else next.delete(member_id);
+  const select = (targets: Member[], checked: boolean) =>
+    setSelected((current) => {
+      const next = new Map(current);
+
+      for (const member of targets) {
+        if (checked) next.set(member.member_id, member);
+        else next.delete(member.member_id);
       }
+
       return next;
     });
 
@@ -82,10 +73,7 @@ export default function DatabasePage() {
       <Group justify="space-between" mb="md">
         <Box>
           <Title order={2}>Database</Title>
-          <Skeleton
-            visible={members.isPending}
-            width={members.isPending ? 110 : "auto"}
-          >
+          <Skeleton visible={loading} width={loading ? 110 : "auto"}>
             <Text c="dimmed">
               {members.data?.total != null ?
                 `${members.data.total} ${members.data.total === 1 ? "member" : "members"}`
@@ -107,8 +95,8 @@ export default function DatabasePage() {
         </Stack>
       </Group>
       <TextInput
-        label="Search by first name"
-        placeholder="First name"
+        label="Search members"
+        placeholder="Name, email, Discord, Instagram, LinkedIn, or ID"
         type="search"
         size="sm"
         maw={280}
@@ -134,7 +122,7 @@ export default function DatabasePage() {
           : undefined
         }
       />
-      {(hasSearch || roles.length > 0) && members.data && (
+      {(hasSearch || roles.length > 0) && members.data && !loading && (
         <Text size="sm" c="dimmed" mb="sm" role="status">
           {matchingCount}{" "}
           {matchingCount === 1 ? "matching member" : "matching members"}
@@ -155,14 +143,20 @@ export default function DatabasePage() {
       {archivingMembers.length > 0 && (
         <ArchiveMembersModal
           members={archivingMembers}
-          onArchived={(memberIds) =>
-            setSelectedIds((current) => {
-              const next = new Set(current);
-              for (const memberId of memberIds) next.delete(memberId);
-              return next;
-            })
-          }
-          onClose={() => setArchivingIds([])}
+          onArchived={(memberIds) => {
+            const archived = new Set(memberIds);
+
+            setSelected(
+              (current) =>
+                new Map(
+                  [...current].filter(([memberId]) => !archived.has(memberId)),
+                ),
+            );
+            setArchivingMembers((current) =>
+              current.filter((member) => !archived.has(member.member_id)),
+            );
+          }}
+          onClose={() => setArchivingMembers([])}
         />
       )}
       {selectedMembers.length > 0 && (
@@ -170,19 +164,19 @@ export default function DatabasePage() {
           <Text size="sm" role="status">
             {selectedMembers.length}{" "}
             {selectedMembers.length === 1 ? "member" : "members"} selected
-            {hiddenSelected > 0 && ` (${hiddenSelected} hidden by filters)`}
+            {hiddenSelected > 0 && ` (${hiddenSelected} not on this page)`}
           </Text>
           <Button
             color="red"
             size="xs"
-            onClick={() => setArchivingIds([...selectedIds])}
+            onClick={() => setArchivingMembers(selectedMembers)}
           >
             Archive selected
           </Button>
           <Button
             variant="subtle"
             size="xs"
-            onClick={() => setSelectedIds(new Set())}
+            onClick={() => setSelected(new Map())}
           >
             Clear selection
           </Button>
@@ -244,16 +238,14 @@ export default function DatabasePage() {
               <Table.Th>Actions</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody aria-busy={members.isPending}>
-            {members.isPending && (
-              <MembersTableSkeleton rows={membersPerPage} />
-            )}
+          <Table.Tbody aria-busy={loading}>
+            {loading && <MembersTableSkeleton rows={membersPerPage} />}
             {visibleMembers.map((member) => (
               <MemberTableRow
                 key={member.member_id}
                 member={member}
                 expanded={expandedId === member.member_id}
-                selected={selectedIds.has(member.member_id)}
+                selected={selected.has(member.member_id)}
                 onSelect={(selected) => select([member], selected)}
                 onToggle={() =>
                   setExpandedId((current) =>
@@ -261,10 +253,10 @@ export default function DatabasePage() {
                   )
                 }
                 onEdit={setEditing}
-                onArchive={(target) => setArchivingIds([target.member_id])}
+                onArchive={(target) => setArchivingMembers([target])}
               />
             ))}
-            {!members.isPending && matchingCount === 0 && (
+            {!loading && matchingCount === 0 && (
               <Table.Tr>
                 <Table.Td colSpan={9}>
                   <Text fw={500} ta="center">
@@ -284,9 +276,9 @@ export default function DatabasePage() {
       </Table.ScrollContainer>
       <Group justify="center" mt="md">
         <Skeleton
-          visible={members.isPending}
-          height={members.isPending ? 32 : undefined}
-          width={members.isPending ? 180 : "auto"}
+          visible={loading}
+          height={loading ? 32 : undefined}
+          width={loading ? 180 : "auto"}
         >
           <Pagination
             total={pageCount}
@@ -295,7 +287,7 @@ export default function DatabasePage() {
               setPage(value);
               setExpandedId(null);
             }}
-            disabled={members.isPending || pageCount === 1}
+            disabled={loading || pageCount === 1}
           />
         </Skeleton>
       </Group>
