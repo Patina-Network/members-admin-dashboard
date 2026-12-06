@@ -11,4 +11,4 @@ runs:
         pnpm --dir frontend build
     - name: Run pre-test checks
       shell: bash
-      run: bun run .github/scripts/src/pretest
+      run: bun run .ci/scripts/src/pretest

@@ -23,7 +23,7 @@ runs:
     - name: Build and push image
       shell: bash
       run: |
-        bun run .github/scripts/src/build-image \
+        bun run .ci/scripts/src/build-image \
           --environment "${{ inputs.ENVIRONMENT }}" \
           --sha "${{ inputs.SHA }}" \
           --prId "${{ inputs.PR_ID }}" \

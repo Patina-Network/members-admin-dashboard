@@ -36,6 +36,7 @@ jobs:
       - name: Setup Pipeline
         uses: tahminator/pipeline/actions/setup@a424f92d486342e1255fcdf377a7569eb230aabe # 1.0.97
         with:
+          GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
           LINT_CI: true
 
@@ -66,6 +67,7 @@ jobs:
       - name: Setup Pipeline
         uses: tahminator/pipeline/actions/setup@a424f92d486342e1255fcdf377a7569eb230aabe # 1.0.97
         with:
+          GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
           LINT_CI: true
 
