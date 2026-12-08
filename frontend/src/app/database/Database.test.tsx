@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MemberDetails } from "@/lib/api/generated/types.gen";
 
-import DatabasePage from "@/app/database/Database.page";
+import { DatabasePage } from "@/app/database/Database.page";
 import { listQueryKey } from "@/lib/api/generated/@tanstack/react-query.gen";
 import {
   archiveMany,
@@ -61,8 +61,8 @@ function LocationProbe() {
 
   return (
     <>
-      <button onClick={() => navigate(-1)}>History back</button>
-      <button onClick={() => navigate(1)}>History forward</button>
+      <button onClick={() => void navigate(-1)}>History back</button>
+      <button onClick={() => void navigate(1)}>History forward</button>
       <output aria-label="Current URL">
         {location.pathname}
         {location.search}
@@ -184,7 +184,10 @@ function mockMemberPages(members: MemberDetails[], total = members.length) {
     const prefix = query?.query?.toLowerCase() ?? "";
     const matches = members.filter(
       (row) =>
-        (!roles.length || (row.role && roles.includes(row.role))) &&
+        (roles.length === 0 ||
+          (row.role !== null &&
+            row.role !== undefined &&
+            roles.includes(row.role))) &&
         (!prefix ||
           [row.first_name, row.last_name, row.email].some((value) =>
             value.toLowerCase().startsWith(prefix),
@@ -393,7 +396,7 @@ describe("add member", () => {
     expect(screen.getByLabelText("Profile notes")).toHaveValue("");
   });
 
-  it("suggests careers and industries from the server and submits the pick", async () => {
+  it("suggests careers and industries from the server, keeps a failed lookup usable as free text, and submits the pick", async () => {
     vi.mocked(create).mockResolvedValue(savedMember());
     vi.mocked(careerSuggestions).mockImplementation(async (options) => ({
       data: {
@@ -430,7 +433,6 @@ describe("add member", () => {
       "Software Engineer",
     );
 
-    // A failed lookup leaves the field usable as free text.
     await user.type(
       screen.getByRole("textbox", { name: "Industry" }),
       "Biotech",
@@ -1151,7 +1153,7 @@ describe("member list states", () => {
     await screen.findByText("person1@example.com");
 
     await userEvent.click(screen.getByRole("button", { name: "2" }));
-    const savedUrl = screen.getByLabelText("Current URL").textContent ?? "";
+    const savedUrl = screen.getByLabelText("Current URL").textContent;
     expect(savedUrl).toBe("/database?filter=active&page=2");
 
     cleanup();
@@ -1346,7 +1348,7 @@ describe("member list states", () => {
     vi.mocked(create).mockResolvedValue(savedMember());
 
     renderPage();
-    const signal = vi.mocked(list).mock.calls[0][0]?.signal;
+    const signal = vi.mocked(list).mock.calls[0]?.[0]?.signal;
 
     const user = await openForm();
     await fillForm(user);
@@ -1801,7 +1803,7 @@ it("restores a cached server page through history after a failed refresh", async
   expect(screen.getByLabelText("Current URL")).toHaveTextContent("?page=3");
 });
 
-it("previews CSV, cancels to upload, submits bulk and shows row outcomes", async () => {
+it("previews CSV, cancels to upload, submits bulk once despite a double click and shows row outcomes", async () => {
   const refresh = deferred<MemberListResult>();
   vi.mocked(list)
     .mockResolvedValueOnce(memberList([member]))
@@ -1867,7 +1869,6 @@ it("previews CSV, cancels to upload, submits bulk and shows row outcomes", async
   expect(screen.getByText(/Drag.*CSV/i)).toBeInTheDocument();
 
   await upload();
-  // Both clicks land before the pending state re-renders the button as disabled.
   const importButton = await screen.findByRole("button", { name: "Import" });
   fireEvent.click(importButton);
   fireEvent.click(importButton);
@@ -1895,7 +1896,7 @@ it("previews CSV, cancels to upload, submits bulk and shows row outcomes", async
   await act(async () => refresh.resolve(memberList([member])));
 });
 
-it("updates existing members when chosen and reports each row's outcome", async () => {
+it("updates existing members when chosen, refreshes an open details panel, and reports each row's outcome", async () => {
   const refresh = deferred<MemberListResult>();
   const untouched = { ...member, member_id: 3, email: "same@example.com" };
   const created = { ...member, member_id: 2, email: "new@example.com" };
@@ -1933,7 +1934,6 @@ it("updates existing members when chosen and reports each row's outcome", async 
   const user = userEvent.setup();
   await screen.findByText(member.email);
 
-  // An open details panel must pick up the imported changes.
   await user.click(
     screen.getByRole("button", { name: "Show additional info for member 1" }),
   );

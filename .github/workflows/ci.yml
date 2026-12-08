@@ -30,6 +30,9 @@ jobs:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
           LINT_CI: true
+          HEADSCALE_ADDRESS: ${{ secrets.HEADSCALE_ADDRESS }}
+          HEADSCALE_USER: ${{ secrets.HEADSCALE_USER }}
+          HEADSCALE_PREAUTHKEY: ${{ secrets.HEADSCALE_PREAUTHKEY }}
           INSTALL_RUST: true
           RUST_TOOLCHAIN: "1.99.0"
           RUST_COMPONENTS: "rustfmt"

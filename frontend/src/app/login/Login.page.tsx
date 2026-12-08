@@ -1,12 +1,12 @@
 import { Alert, Button, Center, Loader, Space, Text } from "@mantine/core";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 
-import LoginButton from "@/components/ui/auth/LoginButton";
-import LogoutButton from "@/components/ui/auth/LogoutButton";
-import AppCard from "@/components/ui/Card";
+import { LoginButton } from "@/components/ui/auth/LoginButton";
+import { LogoutButton } from "@/components/ui/auth/LogoutButton";
+import { AppCard } from "@/components/ui/Card";
 import { useAuthQuery } from "@/lib/api/queries/auth";
 
-const loginErrors: Record<string, string> = {
+const loginErrors = {
   unavailable:
     "Microsoft sign-in is currently unavailable. Please try again later.",
   cancelled: "Sign-in was cancelled. You can try again.",
@@ -16,19 +16,21 @@ const loginErrors: Record<string, string> = {
     "We couldn't complete your Microsoft sign-in. Please try again.",
   forbidden:
     "You need admin access. Contact an administrator if you need access.",
-};
+} as const;
 
-export default function LoginPage() {
+function loginError(key: string | null) {
+  return key !== null && Object.hasOwn(loginErrors, key) ?
+      loginErrors[key as keyof typeof loginErrors]
+    : null;
+}
+
+export function LoginPage() {
   const [params] = useSearchParams();
   const { data, isPending, isError, refetch } = useAuthQuery();
 
-  const errorKey = params.get("error") ?? "";
-  const error =
-    Object.prototype.hasOwnProperty.call(loginErrors, errorKey) ?
-      loginErrors[errorKey]
-    : undefined;
+  const error = loginError(params.get("error"));
 
-  if (data?.user?.isAdmin && !isError)
+  if (data?.user?.isAdmin === true && !isError)
     return <Navigate to="/database" replace />;
 
   return (
@@ -47,7 +49,7 @@ export default function LoginPage() {
             </Alert>
             <Button onClick={() => void refetch()}>Try again</Button>
           </>
-        : data.user && data.csrfToken ?
+        : data.user !== null && data.csrfToken !== null ?
           <>
             <Alert color="red" title="Access denied" mb="md">
               {loginErrors.forbidden}
@@ -55,7 +57,7 @@ export default function LoginPage() {
             <LogoutButton csrfToken={data.csrfToken} />
           </>
         : <>
-            {error && (
+            {error !== null && (
               <Alert color="red" mb="md">
                 {error}
               </Alert>

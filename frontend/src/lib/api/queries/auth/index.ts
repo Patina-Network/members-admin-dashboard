@@ -1,19 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { User } from "@/lib/api/generated/types.gen";
+
 import { currentSession, logout } from "@/lib/api/generated/sdk.gen";
+
+export type Session = {
+  user: User | null;
+  csrfToken: string | null;
+};
 
 export const authQueryKey = ["auth", "session"] as const;
 
 class SessionRequestError extends Error {
-  constructor(readonly status: number) {
+  readonly status: number;
+
+  constructor(status: number) {
     super("Unable to check your session.");
+    this.status = status;
   }
 }
 
 export function useAuthQuery() {
   return useQuery({
     queryKey: authQueryKey,
-    queryFn: async ({ signal }) => {
+    queryFn: async ({ signal }): Promise<Session> => {
       const { data, error, response } = await currentSession({ signal });
 
       if (!data) {
@@ -21,7 +31,7 @@ export function useAuthQuery() {
         throw new SessionRequestError(response.status);
       }
 
-      return data;
+      return { user: data.user ?? null, csrfToken: data.csrfToken ?? null };
     },
     retry: (failureCount, error) =>
       failureCount < 2 &&

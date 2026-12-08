@@ -1,25 +1,17 @@
 import { Alert, Button, Group, Modal, Stack, Text } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
-import { useRef, useState } from "react";
 
 import type {
   EditMemberFormProps,
   EditMemberModalProps,
 } from "@/app/database/_components/shared/types";
-import type { NewMember } from "@/lib/api/generated/types.gen";
 
-import MemberFields from "@/app/database/_components/forms/MemberFields";
-import { useEditMemberForm } from "@/app/database/_components/shared/hook";
-import {
-  useMemberDetailsQuery,
-  useUpdateMemberMutation,
-} from "@/lib/api/queries/members";
+import { MemberFields } from "@/app/database/_components/forms/MemberFields";
+import { useEditMemberModal } from "@/app/database/_hooks/useEditMemberModal";
+import { useMemberDetailsQuery } from "@/lib/api/queries/members";
 
-export default function EditMemberModal({
-  member,
-  onClose,
-}: EditMemberModalProps) {
+export function EditMemberModal({ member, onClose }: EditMemberModalProps) {
   const query = useMemberDetailsQuery(member.member_id);
+
   return query.isSuccess ?
       <EditMemberForm member={query.data} onClose={onClose} />
     : <Modal opened onClose={onClose} title="Edit member" size="lg" centered>
@@ -33,38 +25,13 @@ export default function EditMemberModal({
 }
 
 function EditMemberForm({ member, onClose }: EditMemberFormProps) {
-  const [details, setDetails] = useState<string | null>(null);
-  const { form, changedFields } = useEditMemberForm(member);
-  const update = useUpdateMemberMutation();
-  const submitting = useRef(false);
-
-  const submit = (values: NewMember) => {
-    if (submitting.current) return;
-    submitting.current = true;
-
-    update.mutate(
-      {
-        memberId: member.member_id,
-        body: changedFields(values),
-      },
-      {
-        onSuccess: () => {
-          notifications.show({ message: "Member updated.", color: "green" });
-          onClose();
-        },
-        onSettled: () => {
-          submitting.current = false;
-        },
-      },
-    );
-  };
+  const modal = useEditMemberModal(member, onClose);
+  const { update } = modal;
 
   return (
     <Modal
       opened
-      onClose={() => {
-        if (!submitting.current) onClose();
-      }}
+      onClose={modal.close}
       title="Edit member"
       size="lg"
       centered
@@ -72,23 +39,9 @@ function EditMemberForm({ member, onClose }: EditMemberFormProps) {
       closeOnEscape={!update.isPending}
       withCloseButton={!update.isPending}
     >
-      <form
-        noValidate
-        onSubmit={form.onSubmit(submit, (errors) => {
-          if (
-            [
-              "discordId",
-              "discordUsername",
-              "linkedinUsername",
-              "instagramUsername",
-              "secondaryEmails",
-            ].some((field) => errors[field])
-          )
-            setDetails("additional-details");
-        })}
-      >
+      <form noValidate onSubmit={modal.handleSubmit}>
         <Stack>
-          {update.error && (
+          {update.error !== null && (
             <Alert color="red" role="alert">
               {update.error.message}
             </Alert>
@@ -98,18 +51,16 @@ function EditMemberForm({ member, onClose }: EditMemberFormProps) {
           </Text>
           <MemberFields
             joinedAtReadOnly
-            form={form}
+            form={modal.form}
             pending={update.isPending}
-            details={details}
-            setDetails={setDetails}
+            details={modal.details}
+            setDetails={modal.setDetails}
           />
           <Group justify="flex-end">
             <Button
               variant="default"
               disabled={update.isPending}
-              onClick={() => {
-                if (!submitting.current) onClose();
-              }}
+              onClick={modal.close}
             >
               Cancel
             </Button>

@@ -16,11 +16,7 @@ const sources = {
   industries: { fetch: industrySuggestions, key: industrySuggestionsQueryKey },
 } as const;
 
-/**
- * Upstream values matching `query`. Suggestions are optional help, so failures
- * surface as an empty list instead of blocking the form.
- */
-export const useSuggestionsQuery = (
+export const useOptionalSuggestionsQuery = (
   kind: SuggestionKind,
   query: string,
   enabled: boolean,
@@ -36,7 +32,9 @@ export const useSuggestionsQuery = (
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
       const result = await source.fetch({ ...options, signal });
-      return result.data?.suggestions ?? [];
+      const suggestionsOrEmptyOnFailure = result.data?.suggestions ?? [];
+
+      return suggestionsOrEmptyOnFailure;
     },
   });
 };

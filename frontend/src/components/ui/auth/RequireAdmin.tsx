@@ -4,7 +4,7 @@ import { Link, Navigate } from "react-router-dom";
 
 import { useAuthQuery } from "@/lib/api/queries/auth";
 
-export default function RequireAdmin({ children }: { children: ReactNode }) {
+export function RequireAdmin({ children }: { children: ReactNode }) {
   const { data, isPending, isError, refetch } = useAuthQuery();
 
   if (isPending) {
@@ -24,7 +24,7 @@ export default function RequireAdmin({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!data.user) return <Navigate to="/login" replace />;
+  if (data.user === null) return <Navigate to="/login" replace />;
 
   if (!data.user.isAdmin) {
     return (

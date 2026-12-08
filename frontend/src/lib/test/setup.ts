@@ -18,11 +18,10 @@ Object.defineProperty(window, "matchMedia", {
   })),
 });
 
-// Mantine's Combobox/ScrollArea measures layout; jsdom implements neither API.
-class ResizeObserverStub {
+class JsdomLacksLayoutResizeObserverStub {
   observe() {}
   unobserve() {}
   disconnect() {}
 }
-window.ResizeObserver = ResizeObserverStub;
+window.ResizeObserver = JsdomLacksLayoutResizeObserverStub;
 window.HTMLElement.prototype.scrollIntoView = () => {};

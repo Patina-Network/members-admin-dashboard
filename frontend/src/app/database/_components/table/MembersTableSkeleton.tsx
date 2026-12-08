@@ -1,6 +1,6 @@
 import { Skeleton, Table, VisuallyHidden } from "@mantine/core";
 
-export default function MembersTableSkeleton({ rows }: { rows: number }) {
+export function MembersTableSkeleton({ rows }: { rows: number }) {
   return (
     <>
       {Array.from({ length: rows }, (_, row) => (

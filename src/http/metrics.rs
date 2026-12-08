@@ -23,7 +23,6 @@ impl IntoResponse for Metrics {
 }
 
 pub async fn metrics(State(state): State<AppState>) -> Metrics {
-    // add more repo / non-auto metric collections here
     state.sys_collector.collect();
     Metrics(state.prometheus_handle.render())
 }

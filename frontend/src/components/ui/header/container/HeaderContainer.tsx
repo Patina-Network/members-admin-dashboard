@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Box } from "@mantine/core";
 import {
   motion,
@@ -5,10 +7,9 @@ import {
   useScroll,
   useTransform,
 } from "motion/react";
-import { ReactNode } from "react";
 
 import classes from "@/components/ui/header/Header.module.css";
-import { theme } from "@/lib/theme";
+import { themeOverride } from "@/lib/theme";
 
 const SCROLL_RANGE: [number, number] = [0, 150];
 
@@ -21,7 +22,7 @@ interface HeaderContainerProps {
   }) => ReactNode;
 }
 
-export default function HeaderContainer({ children }: HeaderContainerProps) {
+export function HeaderContainer({ children }: HeaderContainerProps) {
   const { scrollY } = useScroll();
 
   const headerPadding = useTransform(scrollY, SCROLL_RANGE, ["1rem", "1rem"]);
@@ -39,7 +40,7 @@ export default function HeaderContainer({ children }: HeaderContainerProps) {
       <motion.header
         className={classes.header}
         style={{
-          background: theme.other.codebloomGray,
+          background: themeOverride.other.codebloomGray,
           paddingTop: headerPadding,
           paddingBottom: headerPadding,
           paddingLeft: "2rem",

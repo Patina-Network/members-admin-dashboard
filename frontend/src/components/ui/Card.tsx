@@ -32,5 +32,4 @@ const _AppCard = forwardRef<HTMLDivElement, CardProps>(
 
 _AppCard.displayName = "AppCard";
 
-const AppCard = createPolymorphicComponent<"div", CardProps>(_AppCard);
-export default AppCard;
+export const AppCard = createPolymorphicComponent<"div", CardProps>(_AppCard);

@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   BulkMembers,
   ListData,
-  Member,
   MemberUpdate,
   NewMember,
 } from "@/lib/api/generated/types.gen";
@@ -25,8 +24,210 @@ import {
 export const membersPerPage = 10;
 
 const membersKey = listQueryKey();
-const uncertainWriteMessage =
-  "Could not confirm whether the member was added. Reload the page before trying again.";
+
+const uncertainMessages = {
+  create:
+    "Could not confirm whether the member was added. Reload the page before trying again.",
+  update:
+    "Could not confirm whether the member was updated. Reload before trying again.",
+  archive:
+    "Could not confirm whether the members were archived. Reload before trying again.",
+  import: "Could not confirm import results. Refresh before retrying.",
+} as const;
+
+const duplicateMemberMessage =
+  "A member with this email or social account already exists.";
+
+type ApiResult<T> = {
+  data?: T | undefined;
+  error?: unknown;
+  response?: Response | undefined;
+};
+
+type CsrfAction = "adding" | "updating" | "archiving";
+
+function apiErrorMessage(error: unknown, fallback: string) {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "error" in error &&
+    typeof error.error === "string"
+  ) {
+    return error.error;
+  }
+
+  return fallback;
+}
+
+function writeFailed(result: ApiResult<unknown>) {
+  return result.response === undefined || result.response.status >= 500;
+}
+
+async function confirmWrite<T>(
+  request: Promise<ApiResult<T>>,
+  uncertain: string,
+): Promise<ApiResult<T>> {
+  return request.catch(() => {
+    throw new Error(uncertain);
+  });
+}
+
+const detailsErrorMessages: Record<number, string> = {
+  401: "Your session expired. Please sign in again.",
+  403: "You do not have permission to view this member.",
+  404: "This member could not be found.",
+};
+
+function detailsErrorMessage(status: number | undefined) {
+  const message =
+    status === undefined ? undefined : detailsErrorMessages[status];
+
+  return message ?? "Unable to load member details. Please try again.";
+}
+
+async function fetchMemberDetails(memberId: number, signal: AbortSignal) {
+  const result = await details({ path: { member_id: memberId }, signal }).catch(
+    () => {
+      throw new Error(detailsErrorMessage(undefined));
+    },
+  );
+
+  if (result.data === undefined) {
+    throw new Error(detailsErrorMessage(result.response?.status));
+  }
+
+  return result.data;
+}
+
+async function fetchMembers(
+  query: NonNullable<ListData["query"]>,
+  signal: AbortSignal,
+) {
+  const result = await list({ query, signal });
+
+  if (result.data === undefined) {
+    throw new Error(apiErrorMessage(result.error, "Unable to load members"));
+  }
+
+  return result.data;
+}
+
+async function getAdminCsrfToken(action: CsrfAction) {
+  const { data: session } = await currentSession();
+
+  if (session === undefined) {
+    throw new Error("Unable to check your session. Please try again.");
+  }
+
+  if (session.user?.isAdmin !== true || typeof session.csrfToken !== "string") {
+    throw new Error(
+      `Please sign in with an admin account before ${action} members.`,
+    );
+  }
+
+  return session.csrfToken;
+}
+
+async function createMember(body: NewMember) {
+  const csrfToken = await getAdminCsrfToken("adding");
+  const result = await confirmWrite(
+    create({ body, headers: { "X-CSRF-Token": csrfToken } }),
+    uncertainMessages.create,
+  );
+
+  if (result.data !== undefined) {
+    return result.data;
+  }
+
+  if (writeFailed(result)) {
+    throw new Error(uncertainMessages.create);
+  }
+
+  throw new Error(
+    result.response?.status === 409 ?
+      duplicateMemberMessage
+    : apiErrorMessage(result.error, "Unable to add member. Please try again."),
+  );
+}
+
+function updateErrorMessage(result: ApiResult<unknown>) {
+  if (writeFailed(result)) {
+    return uncertainMessages.update;
+  }
+
+  const message = apiErrorMessage(result.error, "Unable to update member.");
+
+  if (result.response?.status !== 409) {
+    return message;
+  }
+
+  return message.includes("member changed") ?
+      "Another admin changed this member. Close and reopen the form to review their changes before saving."
+    : duplicateMemberMessage;
+}
+
+async function updateMember({
+  memberId,
+  body,
+}: {
+  memberId: number;
+  body: MemberUpdate;
+}) {
+  const csrfToken = await getAdminCsrfToken("updating");
+  const result = await confirmWrite(
+    update({
+      headers: { "X-CSRF-Token": csrfToken },
+      path: { member_id: memberId },
+      body,
+    }),
+    uncertainMessages.update,
+  );
+
+  if (result.data === undefined) {
+    throw new Error(updateErrorMessage(result));
+  }
+
+  return result.data;
+}
+
+async function archiveMembers(memberIds: number[]) {
+  const csrfToken = await getAdminCsrfToken("archiving");
+  const result = await confirmWrite(
+    archiveMany({
+      body: { member_ids: memberIds },
+      headers: { "X-CSRF-Token": csrfToken },
+    }),
+    uncertainMessages.archive,
+  );
+
+  if (result.data === undefined) {
+    throw new Error(
+      writeFailed(result) ?
+        uncertainMessages.archive
+      : apiErrorMessage(result.error, "Unable to archive members."),
+    );
+  }
+
+  return result.data;
+}
+
+async function importMembers(body: BulkMembers) {
+  const csrfToken = await getAdminCsrfToken("adding");
+  const result = await confirmWrite(
+    bulkImport({ body, headers: { "X-CSRF-Token": csrfToken } }),
+    uncertainMessages.import,
+  );
+
+  if (result.data === undefined) {
+    throw new Error(
+      writeFailed(result) ?
+        uncertainMessages.import
+      : apiErrorMessage(result.error, "Unable to import members."),
+    );
+  }
+
+  return result.data;
+}
 
 export const useMembersQuery = (
   query: string,
@@ -40,6 +241,7 @@ export const useMembersQuery = (
     page_size: membersPerPage,
     roles: [...roles].sort().join(","),
   };
+
   return useQuery({
     retry: false,
     enabled,
@@ -59,216 +261,63 @@ export const useMemberDetailsQuery = (memberId: number) => {
   });
 };
 
-async function fetchMemberDetails(memberId: number, signal: AbortSignal) {
-  const result = await details({ path: { member_id: memberId }, signal }).catch(
-    () => {
-      throw new Error("Unable to load member details. Please try again.");
-    },
-  );
+function useRefreshMembers() {
+  const queryClient = useQueryClient();
 
-  if (!result.data) {
-    const status = result.response?.status;
-    throw new Error(
-      status === 401 ? "Your session expired. Please sign in again."
-      : status === 403 ? "You do not have permission to view this member."
-      : status === 404 ? "This member could not be found."
-      : "Unable to load member details. Please try again.",
-    );
-  }
+  return async (updatedMemberIds: number[] = []) => {
+    await queryClient.cancelQueries({ queryKey: membersKey });
 
-  return result.data;
+    for (const memberId of updatedMemberIds) {
+      void queryClient.invalidateQueries({
+        queryKey: detailsQueryKey({ path: { member_id: memberId } }),
+      });
+    }
+
+    void queryClient.invalidateQueries({ queryKey: membersKey });
+  };
 }
 
 export const useAddMemberMutation = () => {
-  const queryClient = useQueryClient();
+  const refreshMembers = useRefreshMembers();
 
   return useMutation({
     retry: false,
     mutationFn: createMember,
-    onSuccess: async () => {
-      await queryClient.cancelQueries({ queryKey: membersKey });
-      void queryClient.invalidateQueries({ queryKey: membersKey });
-    },
+    onSuccess: () => refreshMembers(),
   });
 };
 
-async function fetchMembers(
-  query: NonNullable<ListData["query"]>,
-  signal: AbortSignal,
-) {
-  const result = await list({ query, signal });
-
-  if (!result.data) {
-    throw new Error(result.error?.error ?? "Unable to load members");
-  }
-
-  return result.data;
-}
-
-async function getAdminCsrfToken(action: "adding" | "updating" | "archiving") {
-  const { data: session } = await currentSession();
-
-  if (!session) {
-    throw new Error("Unable to check your session. Please try again.");
-  }
-
-  if (!session.user?.isAdmin || !session.csrfToken) {
-    throw new Error(
-      `Please sign in with an admin account before ${action} members.`,
-    );
-  }
-
-  return session.csrfToken;
-}
-
-async function createMember(body: NewMember) {
-  const csrfToken = await getAdminCsrfToken("adding");
-  const result = await create({
-    body,
-    headers: { "X-CSRF-Token": csrfToken },
-  }).catch(() => {
-    throw new Error(uncertainWriteMessage);
-  });
-
-  if (!result.data) {
-    if (!result.response || result.response.status >= 500) {
-      throw new Error(uncertainWriteMessage);
-    }
-
-    throw new Error(
-      result.response.status === 409 ?
-        "A member with this email or social account already exists."
-      : (result.error?.error ?? "Unable to add member. Please try again."),
-    );
-  }
-
-  return result.data;
-}
-
 export const useUpdateMemberMutation = () => {
-  const queryClient = useQueryClient();
+  const refreshMembers = useRefreshMembers();
 
   return useMutation({
     retry: false,
-    mutationFn: async ({
-      memberId,
-      body,
-    }: {
-      memberId: number;
-      body: MemberUpdate;
-    }) => {
-      const csrfToken = await getAdminCsrfToken("updating");
-      const result = await update({
-        headers: { "X-CSRF-Token": csrfToken },
-        path: { member_id: memberId },
-        body,
-      }).catch(() => {
-        throw new Error(
-          "Could not confirm whether the member was updated. Reload before trying again.",
-        );
-      });
-
-      if (!result.data) {
-        throw new Error(
-          !result.response || result.response.status >= 500 ?
-            "Could not confirm whether the member was updated. Reload before trying again."
-          : (
-            result.response.status === 409 &&
-            result.error?.error?.includes("member changed")
-          ) ?
-            "Another admin changed this member. Close and reopen the form to review their changes before saving."
-          : result.response.status === 409 ?
-            "A member with this email or social account already exists."
-          : (result.error?.error ?? "Unable to update member."),
-        );
-      }
-
-      return result.data;
-    },
-    onSuccess: async (member: Member) => {
-      await queryClient.cancelQueries({ queryKey: membersKey });
-
-      void queryClient.invalidateQueries({ queryKey: membersKey });
-      void queryClient.invalidateQueries({
-        queryKey: detailsQueryKey({ path: { member_id: member.member_id } }),
-      });
-    },
+    mutationFn: updateMember,
+    onSuccess: (member) => refreshMembers([member.member_id]),
   });
 };
 
 export const useArchiveMembersMutation = () => {
-  const queryClient = useQueryClient();
+  const refreshMembers = useRefreshMembers();
 
   return useMutation({
     retry: false,
-    mutationFn: async (memberIds: number[]) => {
-      const uncertain =
-        "Could not confirm whether the members were archived. Reload before trying again.";
-
-      const csrfToken = await getAdminCsrfToken("archiving");
-      const result = await archiveMany({
-        body: { member_ids: memberIds },
-        headers: { "X-CSRF-Token": csrfToken },
-      }).catch(() => {
-        throw new Error(uncertain);
-      });
-
-      if (!result.data)
-        throw new Error(
-          !result.response || result.response.status >= 500 ?
-            uncertain
-          : (result.error?.error ?? "Unable to archive members."),
-        );
-
-      return result.data;
-    },
-    onSettled: async () => {
-      await queryClient.cancelQueries({ queryKey: membersKey });
-
-      void queryClient.invalidateQueries({ queryKey: membersKey });
-    },
+    mutationFn: archiveMembers,
+    onSettled: () => refreshMembers(),
   });
 };
 
 export const useBulkImportMembersMutation = () => {
-  const queryClient = useQueryClient();
+  const refreshMembers = useRefreshMembers();
 
   return useMutation({
     retry: false,
-    mutationFn: async (body: BulkMembers) => {
-      const uncertain =
-        "Could not confirm import results. Refresh before retrying.";
-
-      const csrfToken = await getAdminCsrfToken("adding");
-      const result = await bulkImport({
-        body,
-        headers: { "X-CSRF-Token": csrfToken },
-      }).catch(() => {
-        throw new Error(uncertain);
-      });
-
-      if (!result.data)
-        throw new Error(
-          !result.response || result.response.status >= 500 ?
-            uncertain
-          : (result.error?.error ?? "Unable to import members."),
-        );
-
-      return result.data;
-    },
-    onSettled: async (data) => {
-      await queryClient.cancelQueries({ queryKey: membersKey });
-
-      for (const result of data?.results ?? []) {
-        if (result.outcome === "updated")
-          void queryClient.invalidateQueries({
-            queryKey: detailsQueryKey({
-              path: { member_id: result.member.member_id },
-            }),
-          });
-      }
-
-      void queryClient.invalidateQueries({ queryKey: membersKey });
-    },
+    mutationFn: importMembers,
+    onSettled: (data) =>
+      refreshMembers(
+        (data?.results ?? []).flatMap((result) =>
+          result.outcome === "updated" ? [result.member.member_id] : [],
+        ),
+      ),
   });
 };

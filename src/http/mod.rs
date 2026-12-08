@@ -67,7 +67,9 @@ pub fn app<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
             state.config.auth.clone(),
             auth::middleware::protect,
         ))
-        .layer(catch_panic::CatchPanicLayer::custom(panic_response))
+        .layer(catch_panic::CatchPanicLayer::custom(|panic| {
+            panic_response(&panic)
+        }))
         .layer(middleware::from_fn(track_requests))
         .with_state(state)
 }
@@ -87,7 +89,7 @@ async fn track_requests(request: Request, next: Next) -> Response {
     response
 }
 
-fn panic_response(panic: Box<dyn Any + Send + 'static>) -> Response {
+fn panic_response(panic: &Box<dyn Any + Send + 'static>) -> Response {
     let detail = panic
         .downcast_ref::<String>()
         .map(String::as_str)

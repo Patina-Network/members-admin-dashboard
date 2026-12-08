@@ -21,6 +21,13 @@ pub struct Config {
     pub auth: AuthConfig,
 }
 
+/// Applies only a connect timeout. A channel-level `.timeout()` would cap every
+/// request's grpc-timeout header (set per call in `grpc::call`) to this value,
+/// including the longer bulk import timeout.
+fn with_connect_timeout_only(endpoint: Endpoint, timeout: Duration) -> Endpoint {
+    endpoint.connect_timeout(timeout)
+}
+
 impl Config {
     pub fn log(&self) {
         info!(
@@ -84,6 +91,7 @@ impl Config {
         is_deployed(self.environment.as_deref())
     }
 
+    /// Request deadlines are set per call in `grpc::call`.
     pub fn grpc_endpoint(&self) -> anyhow::Result<Endpoint> {
         let scheme = if self.members_admin_service_grpc_tls {
             "https"
@@ -94,11 +102,8 @@ impl Config {
         let endpoint = Endpoint::from_shared(format!(
             "{scheme}://{}",
             self.members_admin_service_grpc_host
-        ))?
-        // No channel-level `.timeout()`: it would cap every request's grpc-timeout
-        // header (set per-call in `grpc::call`) to this value, including the longer
-        // bulk import timeout.
-        .connect_timeout(self.members_admin_service_grpc_timeout);
+        ))?;
+        let endpoint = with_connect_timeout_only(endpoint, self.members_admin_service_grpc_timeout);
 
         if !self.members_admin_service_grpc_tls {
             return Ok(endpoint);
@@ -213,6 +218,10 @@ impl AuthConfig {
         format!("{}oauth2/callback", self.origin)
     }
 
+    /// # Panics
+    ///
+    /// Never in practice: `tenant_id` is validated as a UUID at startup, so the
+    /// logout URL always parses.
     pub fn logout_url(&self) -> String {
         let mut url = Url::parse(&format!(
             "https://login.microsoftonline.com/{}/oauth2/v2.0/logout",
@@ -255,7 +264,7 @@ fn duration(name: &str, default: &str) -> anyhow::Result<Duration> {
     Ok(parsed)
 }
 
-const MAX_TTL: Duration = Duration::from_secs(400 * 24 * 60 * 60);
+const MAX_TTL: Duration = Duration::from_hours(9600);
 
 fn browser_ttl(name: &str, default: &str) -> anyhow::Result<time::Duration> {
     let ttl = duration(name, default)?;

@@ -3,7 +3,7 @@ import { notifications } from "@mantine/notifications";
 
 import { useLogoutMutation } from "@/lib/api/queries/auth";
 
-export default function LogoutButton({ csrfToken }: { csrfToken: string }) {
+export function LogoutButton({ csrfToken }: { csrfToken: string }) {
   const { mutate, isPending } = useLogoutMutation();
 
   return (

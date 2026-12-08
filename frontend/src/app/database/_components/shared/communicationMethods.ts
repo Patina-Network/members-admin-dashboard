@@ -1,4 +1,4 @@
-import type { CommunicationMethod } from "@/lib/api/generated/types.gen";
+import type { CommunicationMethod } from "@/lib/api/types";
 
 export const communicationLabels: Record<CommunicationMethod, string> = {
   email: "Email",

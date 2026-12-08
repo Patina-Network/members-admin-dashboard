@@ -5,7 +5,7 @@ service through a generated gRPC client; it does not run a gRPC server or connec
 directly to the members database.
 
 **Contributing (people and agents):** read [AGENTS.md](AGENTS.md) first. It holds
-the engineering rules, the custom lint rules, and how the lint baselines work.
+the engineering rules and the lint rules every change must pass.
 
 ## Local development
 
@@ -43,7 +43,6 @@ is fetched during sign-in.
 ```sh
 just test          # frontend typecheck/format/lint/build/tests, then Rust tests
 just lint          # frontend checks/build, Rust comments, formatting and Clippy
-just lint-prune    # shrink lint baselines after fixing baselined violations
 just fmt           # format Rust and frontend
 just docker-build  # production image, requires Docker and registry access
 ```
