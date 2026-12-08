@@ -4,3 +4,4 @@ coverage
 pnpm-lock.yaml
 src/lib/api/generated
 openapi.json
+eslint-suppressions.json

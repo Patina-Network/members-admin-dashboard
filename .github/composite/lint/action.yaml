@@ -1,0 +1,14 @@
+name: Lint
+description: Run frontend lint/format checks against their baselines and the Rust comment and format checks
+
+runs:
+  using: composite
+  steps:
+    - name: Run lint
+      shell: bash
+      run: |
+        pnpm --dir frontend install --frozen-lockfile
+        pnpm --dir frontend lint
+        pnpm --dir frontend prettier
+        bun run .ci/scripts/src/lint-rust-comments
+        cargo fmt --check

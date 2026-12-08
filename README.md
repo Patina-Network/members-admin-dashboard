@@ -4,6 +4,9 @@ React UI served by a Rust HTTP backend. The backend calls the members admin
 service through a generated gRPC client; it does not run a gRPC server or connect
 directly to the members database.
 
+**Contributing (people and agents):** read [AGENTS.md](AGENTS.md) first. It holds
+the engineering rules, the custom lint rules, and how the lint baselines work.
+
 ## Local development
 
 Prerequisites: Rust (CI/Docker use 1.99), Node 22, pnpm 10.24.0, and
@@ -39,7 +42,8 @@ is fetched during sign-in.
 
 ```sh
 just test          # frontend typecheck/format/lint/build/tests, then Rust tests
-just lint          # frontend checks/build, Rust formatting and Clippy
+just lint          # frontend checks/build, Rust comments, formatting and Clippy
+just lint-prune    # shrink lint baselines after fixing baselined violations
 just fmt           # format Rust and frontend
 just docker-build  # production image, requires Docker and registry access
 ```
@@ -51,18 +55,10 @@ frontend checks before backend checks and image builds. Vitest runs component be
 
 ## Frontend conventions
 
-Follow CodeBloom's `STYLEGUIDE.md` frontend conventions, adapted to `frontend/`
-instead of `js/`:
-
-- Pages live in `src/app/<route>/*.page.tsx`, registered in `src/lib/router.tsx`.
-- Components use PascalCase; ordinary TypeScript files/functions use camelCase.
-  Keep route-local components in `_components` and reusable UI in `components`.
-- Prefer Mantine components, their props, and `lib/theme.ts`; use `.module.css`
-  for complex styles. Avoid hard-coded styles and production Tailwind additions.
-- Put reusable queries/mutations in `lib/api/queries/<service>/index.ts`, outside
-  components. Keep reusable hooks/types separate from UI.
-- Use ESLint, Prettier, Stylelint, TypeScript, and Vitest. DOM test setup lives in
-  `lib/test/setup.ts`; use Testing Library for component behavior tests.
+See [AGENTS.md](AGENTS.md#frontend). In short: pages are
+`src/app/<route>/<Name>.page.tsx` registered in `src/lib/router.tsx`,
+route-private code lives in `_components`, components use Mantine and
+`lib/theme.ts`, and server data flows through hooks in `lib/api/queries`.
 
 The theme, login card, and Home/Database navigation follow CodeBloom. Home has
 no page content. Login and logout use the server session; Database requires the

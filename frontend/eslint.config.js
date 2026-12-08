@@ -1,11 +1,12 @@
 import js from "@eslint/js";
-import noRelativeImportPaths from "eslint-plugin-no-relative-import-paths";
 import perfectionist from "eslint-plugin-perfectionist";
 import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+
+import dashboard from "./lint/dashboard-plugin.js";
 
 export default tseslint.config(
   {
@@ -27,7 +28,7 @@ export default tseslint.config(
     plugins: {
       "react-hooks": reactHooks,
       "react-refresh": reactRefresh,
-      "no-relative-import-paths": noRelativeImportPaths,
+      dashboard,
       react: react,
     },
     settings: {
@@ -41,9 +42,39 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-hooks/exhaustive-deps": "error",
-      "no-relative-import-paths/no-relative-import-paths": [
+      "dashboard/alias-imports": "error",
+      "dashboard/no-comments": "error",
+      "dashboard/route-private-imports": "error",
+      "dashboard/no-effects-outside-hooks": "error",
+      "dashboard/max-one-use-state": "error",
+      "no-restricted-imports": [
         "error",
-        { allowSameFolder: false, rootDir: "src", prefix: "@" },
+        {
+          paths: [
+            {
+              name: "@/lib/api/hey-api",
+              message: "Use a hook from @/lib/api/queries.",
+            },
+            {
+              name: "@tanstack/react-query",
+              importNames: [
+                "useQuery",
+                "useQueries",
+                "useMutation",
+                "useInfiniteQuery",
+                "useSuspenseQuery",
+                "useQueryClient",
+              ],
+              message: "Use a hook from @/lib/api/queries.",
+            },
+          ],
+          patterns: [
+            {
+              group: ["@/lib/api/generated", "@/lib/api/generated/**"],
+              message: "Use a hook from @/lib/api/queries.",
+            },
+          ],
+        },
       ],
       "react/jsx-newline": [
         "error",
@@ -67,6 +98,12 @@ export default tseslint.config(
           caughtErrorsIgnorePattern: "^_",
         },
       ],
+    },
+  },
+  {
+    files: ["src/lib/**"],
+    rules: {
+      "no-restricted-imports": "off",
     },
   },
 );

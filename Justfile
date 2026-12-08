@@ -17,7 +17,7 @@ test: frontend-test backend-test
 backend-test *args: frontend-build
     cargo test --locked {{ args }}
 
-lint:
+lint: lint-rust-comments
     pnpm --dir frontend typecheck
     pnpm --dir frontend prettier
     pnpm --dir frontend lint
@@ -40,3 +40,12 @@ frontend-build:
 
 frontend-test:
     pnpm --dir frontend test
+
+lint-rust-comments:
+    bun run .ci/scripts/src/lint-rust-comments
+
+lint-rust-comments-prune:
+    bun run .ci/scripts/src/lint-rust-comments --pruneSuppressions
+
+lint-prune: lint-rust-comments-prune
+    pnpm --dir frontend eslint:prune

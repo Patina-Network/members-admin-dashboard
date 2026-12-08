@@ -16,6 +16,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-26.04
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Pipeline
+        uses: tahminator/pipeline/actions/setup@a424f92d486342e1255fcdf377a7569eb230aabe # 1.0.97
+        with:
+          GITHUB_SCRIPTS_DIR: ./.ci/scripts
+          SECRETS: ${{ toJSON(secrets) }}
+          LINT_CI: true
+          INSTALL_RUST: true
+          RUST_TOOLCHAIN: "1.99.0"
+          RUST_COMPONENTS: "rustfmt"
+          INSTALL_NPM: true
+          NODE_VERSION: "22"
+          INSTALL_PNPM: true
+          PNPM_VERSION: "10.24.0"
+
+      - name: Run lint
+        uses: ./.github/composite/lint
+
   backendTest:
     name: Backend tests
     runs-on: ubuntu-26.04
@@ -78,7 +103,7 @@ jobs:
   buildImage:
     name: Build ${{ github.event_name == 'pull_request' && 'staging' || 'production' }} image (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    needs: [backendTest, frontendTest]
+    needs: [lint, backendTest, frontendTest]
 
     if: >-
       github.ref_name == 'main' ||
