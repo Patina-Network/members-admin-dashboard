@@ -1,4 +1,4 @@
-import type { MemberRole } from "@/lib/api/generated/types.gen";
+import type { MemberRole } from "@/lib/api/types";
 
 export const roleLabels: Record<MemberRole, string> = {
   board: "Board",
@@ -12,5 +12,5 @@ export const roleOptions = [
 ];
 
 export function isMemberRole(value: string): value is MemberRole {
-  return Object.prototype.hasOwnProperty.call(roleLabels, value);
+  return Object.hasOwn(roleLabels, value);
 }

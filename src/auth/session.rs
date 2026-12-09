@@ -342,7 +342,6 @@ mod tests {
         ));
         assert!(principal(&tampered, &config).is_none());
 
-        // A login-attempt token must never authenticate, even under the session cookie name.
         let attempt = LoginAttempt {
             state: "state".into(),
             nonce: "nonce".into(),
@@ -353,7 +352,10 @@ mod tests {
         let login_token = login.get(login_cookie(&config)).unwrap().value().to_owned();
         let swapped =
             CookieJar::new().add(Cookie::new(session_cookie(&config), login_token.clone()));
-        assert!(principal(&swapped, &config).is_none());
+        assert!(
+            principal(&swapped, &config).is_none(),
+            "a login-attempt token must never authenticate, even under the session cookie name"
+        );
 
         let session_token = valid
             .get(session_cookie(&config))
@@ -363,8 +365,8 @@ mod tests {
         let swapped = CookieJar::new().add(Cookie::new(login_cookie(&config), session_token));
         assert!(take_login(swapped, &config).1.is_none());
 
-        let (jar, taken) = take_login(round_trip(&login), &config);
-        assert!(taken.is_some());
+        let (jar, first_take) = take_login(round_trip(&login), &config);
+        assert!(first_take.is_some());
         assert!(take_login(round_trip(&jar), &config).1.is_none());
     }
 

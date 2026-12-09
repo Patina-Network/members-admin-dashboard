@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionBody } from "@/lib/api/generated/types.gen";
 
-import RequireAdmin from "@/components/ui/auth/RequireAdmin";
+import { RequireAdmin } from "@/components/ui/auth/RequireAdmin";
 import { currentSession } from "@/lib/api/generated/sdk.gen";
 
 vi.mock("@/lib/api/generated/sdk.gen", () => ({
@@ -42,7 +42,7 @@ function renderDatabase() {
   return client;
 }
 
-function session(user: SessionBody["user"]) {
+function session(user: Exclude<SessionBody["user"], undefined>) {
   vi.mocked(currentSession).mockResolvedValue({
     data: { user, csrfToken: user ? "csrf" : null },
     request: new Request("http://localhost/api/auth/session"),

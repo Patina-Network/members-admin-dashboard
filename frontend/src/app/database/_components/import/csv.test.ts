@@ -103,9 +103,10 @@ describe("CSV regression cases", () => {
       JSON.stringify({ members: [member], mode: "upsert" }),
     ).length;
     const missing = maxBulkRequestBytes + 1 - emptyRequestBytes;
-    // Each NUL becomes the 6-byte JSON escape \u0000.
+    const jsonEscapedNulBytes = 6;
     const profile =
-      "\u0000".repeat(Math.floor(missing / 6)) + "x".repeat(missing % 6);
+      "\u0000".repeat(Math.floor(missing / jsonEscapedNulBytes)) +
+      "x".repeat(missing % jsonEscapedNulBytes);
 
     expect(
       new TextEncoder().encode(

@@ -1,10 +1,10 @@
 import { Button, Group, Loader, Text } from "@mantine/core";
 import { Link } from "react-router-dom";
 
-import LogoutButton from "@/components/ui/auth/LogoutButton";
+import { LogoutButton } from "@/components/ui/auth/LogoutButton";
 import { useAuthQuery } from "@/lib/api/queries/auth";
 
-export default function AuthControls() {
+export function AuthControls() {
   const { data, isPending, isError, refetch } = useAuthQuery();
 
   if (isPending) return <Loader size="sm" aria-label="Checking session" />;
@@ -17,7 +17,7 @@ export default function AuthControls() {
     );
   }
 
-  if (data.user && data.csrfToken) {
+  if (data.user !== null && data.csrfToken !== null) {
     return (
       <Group justify="center">
         <Text size="sm">{data.user.name}</Text>

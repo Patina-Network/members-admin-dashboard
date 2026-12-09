@@ -206,10 +206,7 @@ pub struct MemberDetails {
 
 impl From<SensitiveMember> for MemberDetails {
     fn from(value: SensitiveMember) -> Self {
-        let updated_at = value
-            .updated_at
-            .map(|date| date.to_string())
-            .unwrap_or_default();
+        let updated_at = value.updated_at.map_or_default(|date| date.to_string());
         let profile = value.profile.clone();
 
         Self {
@@ -490,10 +487,9 @@ impl MemberUpdate {
                 .preferred_communications
                 .map(|methods| preferences_request(methods.unwrap_or_default())),
             profile: trim_string_or_clear(self.profile),
-            role: self.role.map(|role| {
-                role.map(Into::into)
-                    .unwrap_or(members::MemberRole::Unspecified as i32)
-            }),
+            role: self
+                .role
+                .map(|role| role.map_or(members::MemberRole::Unspecified as i32, Into::into)),
             secondary_emails: self
                 .secondary_emails
                 .map(|emails| emails_request(emails.unwrap_or_default())),

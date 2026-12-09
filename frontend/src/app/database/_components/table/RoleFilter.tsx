@@ -4,7 +4,7 @@ import type { RoleFilterProps } from "@/app/database/_components/shared/types";
 
 import { roleOptions } from "@/app/database/_components/shared/memberRoles";
 
-export default function RoleFilter({ roles, onChange }: RoleFilterProps) {
+export function RoleFilter({ roles, onChange }: RoleFilterProps) {
   return (
     <Popover position="bottom-end" shadow="md">
       <Popover.Target>

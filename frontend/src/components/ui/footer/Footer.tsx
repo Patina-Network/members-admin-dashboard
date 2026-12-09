@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+
 import { Anchor, Box, Flex, Stack, Text } from "@mantine/core";
 import { motion, useScroll, useTransform } from "motion/react";
-import { ReactNode, useRef } from "react";
+import { useRef } from "react";
 import { FaDiscord, FaGithub, FaInstagram } from "react-icons/fa";
 
 import styles from "@/components/ui/footer/Footer.module.css";

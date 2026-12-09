@@ -11,7 +11,38 @@ import {
   requiredColumns,
 } from "@/app/database/_components/import/csv";
 
-export default function CsvUpload({
+function CsvColumnsHelp() {
+  return (
+    <Stack gap="md">
+      <Stack gap={6}>
+        <Text size="sm" fw={500}>
+          Required columns
+        </Text>
+        <Code style={{ alignSelf: "flex-start", overflowWrap: "anywhere" }}>
+          {requiredColumns.join(",")}
+        </Code>
+        <Text size="xs" c="dimmed">
+          Include these exact headers and one member per row.
+        </Text>
+      </Stack>
+      <Stack gap={6}>
+        <Text size="sm" fw={500}>
+          Optional columns — leave blank if unused
+        </Text>
+        <Group gap={6}>
+          {optionalColumns.map((column, index) => (
+            <Text key={column} component="code" size="xs" c="dimmed">
+              {column}
+              {index < optionalColumns.length - 1 && ","}
+            </Text>
+          ))}
+        </Group>
+      </Stack>
+    </Stack>
+  );
+}
+
+export function CsvUpload({
   reading,
   onDrop,
   onReject,
@@ -61,32 +92,7 @@ export default function CsvUpload({
           </Stack>
         </Group>
       </Dropzone>
-      <Stack gap="md">
-        <Stack gap={6}>
-          <Text size="sm" fw={500}>
-            Required columns
-          </Text>
-          <Code style={{ alignSelf: "flex-start", overflowWrap: "anywhere" }}>
-            {requiredColumns.join(",")}
-          </Code>
-          <Text size="xs" c="dimmed">
-            Include these exact headers and one member per row.
-          </Text>
-        </Stack>
-        <Stack gap={6}>
-          <Text size="sm" fw={500}>
-            Optional columns — leave blank if unused
-          </Text>
-          <Group gap={6}>
-            {optionalColumns.map((column, index) => (
-              <Text key={column} component="code" size="xs" c="dimmed">
-                {column}
-                {index < optionalColumns.length - 1 && ","}
-              </Text>
-            ))}
-          </Group>
-        </Stack>
-      </Stack>
+      <CsvColumnsHelp />
       <Text size="xs" c="dimmed">
         Duplicate emails or social accounts fail. Existing members stay
         unchanged unless you choose to update them before importing.

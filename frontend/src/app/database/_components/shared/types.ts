@@ -1,10 +1,10 @@
-import type { useMemberForm } from "@/app/database/_components/shared/hook";
+import type { MemberForm } from "@/app/database/_hooks/useMemberForm";
 import type {
   CommunicationMethod,
   Member,
   MemberDetails,
   NewMember,
-} from "@/lib/api/generated/types.gen";
+} from "@/lib/api/types";
 
 export type AddMembersModalProps = {
   onCreated: () => void;
@@ -43,7 +43,7 @@ export type EditMemberFormProps = {
 
 export type MemberFieldsProps = {
   joinedAtReadOnly?: boolean;
-  form: ReturnType<typeof useMemberForm>;
+  form: MemberForm;
   pending: boolean;
   details: string | null;
   setDetails: (value: string | null) => void;
@@ -87,7 +87,6 @@ export type CsvUploadProps = {
   onBack: () => void;
 };
 
-/** `unconfirmed`: the request failed or timed out, so rows may or may not have been written. */
 export type BulkImportPhase = "ready" | "pending" | "done" | "unconfirmed";
 
 export type BulkRowStatus = { label: string; color: string };

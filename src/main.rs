@@ -80,7 +80,7 @@ async fn shutdown() {
     let ctrl_c = async {
         tokio::signal::ctrl_c()
             .await
-            .expect("install Ctrl-C handler")
+            .expect("install Ctrl-C handler");
     };
 
     #[cfg(unix)]
@@ -91,5 +91,5 @@ async fn shutdown() {
             .await;
     };
 
-    tokio::select! {_=ctrl_c=>{},_=terminate=>{}}
+    tokio::select! {()=ctrl_c=>{},()=terminate=>{}}
 }

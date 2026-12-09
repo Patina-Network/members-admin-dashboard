@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
+
 import { Box, Flex } from "@mantine/core";
-import { ReactNode } from "react";
 
 import { Footer } from "@/components/ui/footer/Footer";
-import Header from "@/components/ui/header/Header";
+import { Header } from "@/components/ui/header/Header";
 
-export default function PageShell({
+export function PageShell({
   children,
   hideHeader = false,
   hideFooter = false,
@@ -16,7 +17,7 @@ export default function PageShell({
   return (
     <Flex direction="column" mih="100vh">
       {!hideHeader && <Header />}
-      <Box p={hideHeader ? undefined : "lg"} flex={1}>
+      <Box p={hideHeader ? 0 : "lg"} flex={1}>
         {children}
       </Box>
       {!hideFooter && <Footer />}

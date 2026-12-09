@@ -52,13 +52,10 @@ pub async fn login(
     State(AuthApi { provider }): State<AuthApi>,
     jar: CookieJar,
 ) -> Result<(CookieJar, FlowResponse), AuthError> {
-    let (url, attempt) = match provider.begin().await {
-        Ok(attempt) => attempt,
-        Err(_) => {
-            tracing::warn!("Azure authorization discovery failed");
-            metrics::record_login(LoginOutcome::Unavailable);
-            return Ok((jar, FlowResponse::redirect("/login?error=unavailable")));
-        }
+    let Ok((url, attempt)) = provider.begin().await else {
+        tracing::warn!("Azure authorization discovery failed");
+        metrics::record_login(LoginOutcome::Unavailable);
+        return Ok((jar, FlowResponse::redirect("/login?error=unavailable")));
     };
 
     let jar = session::start_login(jar, &provider.config, &attempt)?;
@@ -98,16 +95,13 @@ pub async fn callback(
         return Ok((jar, FlowResponse::redirect("/login?error=invalid_callback")));
     };
 
-    let principal = match provider.finish(code, attempt).await {
-        Ok(principal) => principal,
-        Err(_) => {
-            tracing::warn!("Azure token exchange or validation failed");
-            metrics::record_login(LoginOutcome::Failed);
-            return Ok((jar, FlowResponse::redirect("/login?error=login_failed")));
-        }
+    let Ok(principal) = provider.finish(code, attempt).await else {
+        tracing::warn!("Azure token exchange or validation failed");
+        metrics::record_login(LoginOutcome::Failed);
+        return Ok((jar, FlowResponse::redirect("/login?error=login_failed")));
     };
 
-    complete_login(jar, config, principal)
+    complete_login(jar, config, &principal)
 }
 
 #[utoipa::path(get, path = "/api/auth/session", responses(SessionResponse))]
@@ -152,7 +146,7 @@ pub async fn logout(
 fn complete_login(
     jar: CookieJar,
     config: &AuthConfig,
-    principal: session::Principal,
+    principal: &session::Principal,
 ) -> Result<(CookieJar, FlowResponse), AuthError> {
     if !principal.is_admin(config) {
         metrics::record_login(LoginOutcome::Forbidden);
@@ -162,7 +156,7 @@ fn complete_login(
         ));
     }
 
-    let jar = session::establish(jar, config, &principal)
+    let jar = session::establish(jar, config, principal)
         .inspect_err(|_| metrics::record_login(LoginOutcome::Failed))?;
     metrics::record_login(LoginOutcome::Success);
     Ok((jar, FlowResponse::redirect("/database")))
@@ -213,7 +207,7 @@ mod tests {
     async fn login_only_establishes_sessions_for_allowlisted_accounts() {
         let config = test_state().config.auth;
 
-        let (jar, response) = complete_login(CookieJar::new(), &config, principal())
+        let (jar, response) = complete_login(CookieJar::new(), &config, &principal())
             .unwrap_or_else(|_| panic!("login failed"));
         assert_eq!(response.into_response().headers()["location"], "/database");
         let jar = round_trip(&jar);
@@ -223,7 +217,7 @@ mod tests {
         denied.email = Some("other@example.com".into());
 
         let (jar, response) =
-            complete_login(jar, &config, denied).unwrap_or_else(|_| panic!("login failed"));
+            complete_login(jar, &config, &denied).unwrap_or_else(|_| panic!("login failed"));
         assert_eq!(
             response.into_response().headers()["location"],
             "/login?error=forbidden"
@@ -266,7 +260,7 @@ mod tests {
     async fn malformed_callback_query_returns_bad_request() {
         use axum::extract::FromRequestParts;
 
-        let (mut parts, _) = axum::http::Request::builder()
+        let (mut parts, ()) = axum::http::Request::builder()
             .uri("/oauth2/callback?code=one&code=two")
             .body(())
             .unwrap()
@@ -374,7 +368,6 @@ mod tests {
         assert!(session::principal(&round_trip(&jar), &config).is_none());
     }
 
-    // TODO: Mock the api provider
     /// A 1ns HTTP timeout makes every Azure request fail before any network I/O completes.
     fn unreachable_azure() -> AuthApi {
         let mut config = test_state().config.auth;

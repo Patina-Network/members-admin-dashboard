@@ -163,10 +163,10 @@ pub async fn archive_many<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
     for (position, member_id) in member_ids.into_iter().enumerate() {
         match outcomes.remove(&position).flatten() {
             Some(Outcome::Archived(MemberArchived { member: Some(_) }) | Outcome::Unchanged(_)) => {
-                results.archived.push(member_id)
+                results.archived.push(member_id);
             }
             Some(Outcome::Failed(MemberOperationFailed { error })) => {
-                results.failed.push(ArchiveFailure { member_id, error })
+                results.failed.push(ArchiveFailure { member_id, error });
             }
             _ => results.failed.push(ArchiveFailure {
                 member_id,
@@ -277,22 +277,21 @@ pub async fn bulk_import<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
         )
         .await?;
 
-        // Upstream indexes results by position in `operations`, not by request row.
-        let mut outcomes: BTreeMap<_, _> = response
+        let mut outcomes_by_operation_position: BTreeMap<_, _> = response
             .results
             .into_iter()
             .map(|row| (row.index as usize, row.outcome))
             .collect();
 
-        results.extend(
-            indices
-                .into_iter()
-                .enumerate()
-                .map(|(position, index)| BulkResult {
-                    index,
-                    outcome: outcomes.remove(&position).flatten().into(),
-                }),
-        );
+        results.extend(indices.into_iter().enumerate().map(|(position, index)| {
+            BulkResult {
+                index,
+                outcome: outcomes_by_operation_position
+                    .remove(&position)
+                    .flatten()
+                    .into(),
+            }
+        }));
     }
 
     results.sort_by_key(|row| row.index);
@@ -302,7 +301,7 @@ pub async fn bulk_import<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
 #[derive(Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct MemberListQuery {
-    /// Case-insensitive prefix on name, email, Discord id, Discord username, Instagram, LinkedIn, and member id.
+    /// Case-insensitive prefix on name, email, Discord id, Discord username, Instagram, `LinkedIn`, and member id.
     #[serde(default)]
     query: String,
     #[serde(default = "default_page")]
@@ -341,6 +340,8 @@ pub async fn list<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
         return Err(UpstreamError::InvalidArgument);
     }
 
+    let page_size = i32::try_from(query.page_size).map_err(|_| UpstreamError::InvalidArgument)?;
+
     let roles = if query.roles.is_empty() {
         Vec::new()
     } else {
@@ -363,7 +364,7 @@ pub async fn list<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
             query: query.query.trim().to_owned(),
             roles,
             page: query.page,
-            page_size: query.page_size as i32,
+            page_size,
             ..Default::default()
         },
         |request| async { client.list_members(request).await },
@@ -529,13 +530,17 @@ mod tests {
     }
 
     fn member_list_query(query: &str) -> Result<Query<super::MemberListQuery>, QueryRejection> {
+        use std::fmt::Write;
+
         let mut encoded = String::new();
         for byte in query.bytes() {
             match byte {
                 b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' => {
                     encoded.push(char::from(byte));
                 }
-                _ => encoded.push_str(&format!("%{byte:02X}")),
+                _ => {
+                    let _ = write!(encoded, "%{byte:02X}");
+                }
             }
         }
         let uri = format!("/api/members?query={encoded}");
@@ -1214,7 +1219,10 @@ mod tests {
                 .into_response();
 
             assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-            assert!(sent(&admin.bulk_requests).is_empty());
+            assert_eq!(
+                sent(&admin.bulk_requests),
+                [] as [members_grpc_service::members::admin::BulkMemberOperationsRequest; 0]
+            );
         }
 
         let admin = FakeAdmin {
@@ -1308,11 +1316,10 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn bulk_upsert_sends_upserts_without_blank_fields_and_maps_each_outcome() {
+    fn mixed_bulk_outcomes() -> BulkMemberOperationsResponse {
         use members::admin::{
             MemberCreated, MemberOperationFailed, MemberOperationResult, MemberUnchanged,
-            MemberUpdated, member_operation::Operation, member_operation_result,
+            MemberUpdated, member_operation_result,
         };
 
         let updated = SensitiveMember {
@@ -1320,48 +1327,53 @@ mod tests {
             career: Some("Engineer".into()),
             ..sensitive_member()
         };
+        BulkMemberOperationsResponse {
+            results: vec![
+                MemberOperationResult {
+                    index: 0,
+                    outcome: Some(member_operation_result::Outcome::Updated(MemberUpdated {
+                        before: Some(sensitive_member()),
+                        after: Some(updated),
+                        changed_fields: None,
+                    })),
+                },
+                MemberOperationResult {
+                    index: 1,
+                    outcome: Some(member_operation_result::Outcome::Unchanged(
+                        MemberUnchanged {
+                            member: Some(sensitive_member()),
+                        },
+                    )),
+                },
+                MemberOperationResult {
+                    index: 2,
+                    outcome: Some(member_operation_result::Outcome::Created(MemberCreated {
+                        member: Some(SensitiveMember {
+                            member_id: 8,
+                            ..sensitive_member()
+                        }),
+                    })),
+                },
+                MemberOperationResult {
+                    index: 3,
+                    outcome: Some(member_operation_result::Outcome::Failed(
+                        MemberOperationFailed {
+                            error: "Duplicate LinkedIn".into(),
+                        },
+                    )),
+                },
+            ],
+        }
+    }
+
+    #[tokio::test]
+    async fn bulk_upsert_sends_upserts_without_blank_fields_and_maps_each_outcome() {
+        use members::admin::member_operation::Operation;
+
         let admin = FakeAdmin {
-            bulk_response: Outcome::Reply(BulkMemberOperationsResponse {
-                results: vec![
-                    MemberOperationResult {
-                        index: 0,
-                        outcome: Some(member_operation_result::Outcome::Updated(MemberUpdated {
-                            before: Some(sensitive_member()),
-                            after: Some(updated),
-                            changed_fields: None,
-                        })),
-                    },
-                    MemberOperationResult {
-                        index: 1,
-                        outcome: Some(member_operation_result::Outcome::Unchanged(
-                            MemberUnchanged {
-                                member: Some(sensitive_member()),
-                            },
-                        )),
-                    },
-                    MemberOperationResult {
-                        index: 2,
-                        outcome: Some(member_operation_result::Outcome::Created(MemberCreated {
-                            member: Some(SensitiveMember {
-                                member_id: 8,
-                                ..sensitive_member()
-                            }),
-                        })),
-                    },
-                    MemberOperationResult {
-                        index: 3,
-                        outcome: Some(member_operation_result::Outcome::Failed(
-                            MemberOperationFailed {
-                                error: "Duplicate LinkedIn".into(),
-                            },
-                        )),
-                    },
-                ],
-            }),
+            bulk_response: Outcome::Reply(mixed_bulk_outcomes()),
             ..Default::default()
         };
-        // The invalid row comes first, so every valid row's CSV index is one past
-        // its position in `operations`, which is what upstream numbers results by.
         let body = serde_json::from_value(serde_json::json!({ "mode": "upsert", "members": [
             { "email": " ", "first_name": "No", "last_name": "Email" },
             { "email": "person@example.com", "first_name": "A", "last_name": "B", "career": "Engineer", "industry": " " },
@@ -1376,7 +1388,11 @@ mod tests {
             .into_response();
 
         let operations = sent(&admin.bulk_requests).remove(0).operations;
-        assert_eq!(operations.len(), 4, "invalid rows are not sent");
+        assert_eq!(
+            operations.len(),
+            4,
+            "the invalid first row is not sent, so each CSV index is one past its operation position"
+        );
         let Some(Operation::Upsert(upsert)) = &operations[0].operation else {
             panic!("expected an upsert operation");
         };
@@ -1450,12 +1466,17 @@ mod tests {
             .unwrap();
 
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert!(sent(&admin.bulk_requests).is_empty());
+        assert_eq!(
+            sent(&admin.bulk_requests),
+            [] as [members_grpc_service::members::admin::BulkMemberOperationsRequest; 0]
+        );
     }
 
     #[tokio::test]
     async fn bulk_route_enforces_the_encoded_request_limit() {
         use tower::ServiceExt;
+
+        const LIMIT: usize = 2 * 1024 * 1024;
 
         let router = MembersApi::new(
             FakeMembers::default(),
@@ -1471,8 +1492,6 @@ mod tests {
         { "email": "first@example.com", "first_name": "A", "last_name": "B", "profile": "x".repeat(1024 * 1024 - 200) },
         { "email": "second@example.com", "first_name": "C", "last_name": "D" },
     ] }).to_string();
-
-        const LIMIT: usize = 2 * 1024 * 1024;
 
         for (size, status) in [
             (body.len(), StatusCode::OK),
@@ -1561,7 +1580,10 @@ mod tests {
             )
             .await;
             assert!(matches!(result, Err(UpstreamError::InvalidArgument)));
-            assert!(sent(&client.list_requests).is_empty());
+            assert_eq!(
+                sent(&client.list_requests),
+                [] as [members_grpc_service::members::ListMembersRequest; 0]
+            );
         }
     }
 

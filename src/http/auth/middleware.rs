@@ -141,13 +141,15 @@ mod tests {
         let jar = jar_for(&principal);
         assert!(authorize(&jar, &Method::GET, &headers, &config).is_ok());
 
-        // Removing the email from the allowlist revokes an already-issued session.
         let mut revoked = config.clone();
         revoked.admin_emails.clear();
-        assert!(matches!(
-            authorize(&jar, &Method::GET, &headers, &revoked),
-            Err(AuthError::Forbidden(_))
-        ));
+        assert!(
+            matches!(
+                authorize(&jar, &Method::GET, &headers, &revoked),
+                Err(AuthError::Forbidden(_))
+            ),
+            "removing the email from the allowlist revokes an already-issued session"
+        );
         let jar = jar_for(&principal);
         assert!(authorize(&jar, &Method::GET, &headers, &config).is_ok());
 

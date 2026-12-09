@@ -2,7 +2,9 @@ use anyhow::Context;
 use openidconnect::{
     AuthType, AuthorizationCode, ClaimsVerificationError, ClientId, CsrfToken, EndpointMaybeSet,
     EndpointNotSet, EndpointSet, IssuerUrl, Nonce, PkceCodeChallenge, PkceCodeVerifier,
-    RedirectUrl, Scope, TokenResponse, core::*, reqwest,
+    RedirectUrl, Scope, TokenResponse,
+    core::{CoreAuthenticationFlow, CoreClient, CoreIdToken, CoreProviderMetadata},
+    reqwest,
 };
 use time::OffsetDateTime;
 
@@ -113,8 +115,7 @@ where
             name: claims
                 .name()
                 .and_then(|n| n.get(None))
-                .map(|n| n.as_str())
-                .unwrap_or("Member")
+                .map_or("Member", |n| n.as_str())
                 .to_owned(),
             email: claims
                 .preferred_username()
@@ -130,10 +131,15 @@ mod tests {
     use super::*;
     use chrono::{Duration, Utc};
     use openidconnect::{
-        Audience, ClientSecret, EndUserEmail, EndUserUsername, JsonWebKeySet, PrivateSigningKey,
-        StandardClaims, SubjectIdentifier,
+        Audience, ClientSecret, EmptyAdditionalClaims, EndUserEmail, EndUserUsername,
+        JsonWebKeySet, PrivateSigningKey, StandardClaims, SubjectIdentifier,
+        core::{CoreIdTokenClaims, CoreJwsSigningAlgorithm, CoreRsaPrivateSigningKey},
     };
-    use rsa::{RsaPrivateKey, pkcs1::EncodeRsaPrivateKey, rand_core::OsRng};
+    use rsa::{
+        RsaPrivateKey,
+        pkcs1::{EncodeRsaPrivateKey, LineEnding},
+        rand_core::OsRng,
+    };
 
     const TENANT: &str = "11111111-1111-1111-1111-111111111111";
     const CLIENT: &str = "22222222-2222-2222-2222-222222222222";
@@ -279,7 +285,7 @@ mod tests {
     fn signing_key(kid: &str) -> CoreRsaPrivateSigningKey {
         let pem = RsaPrivateKey::new(&mut OsRng, 2048)
             .unwrap()
-            .to_pkcs1_pem(Default::default())
+            .to_pkcs1_pem(LineEnding::default())
             .unwrap();
 
         CoreRsaPrivateSigningKey::from_pem(&pem, Some(openidconnect::JsonWebKeyId::new(kid.into())))
@@ -328,7 +334,7 @@ mod tests {
             Utc::now() + Duration::minutes(30),
             Utc::now(),
             StandardClaims::new(SubjectIdentifier::new("user-id".into())),
-            Default::default(),
+            EmptyAdditionalClaims::default(),
         )
         .set_nonce(Some(Nonce::new("nonce".into())))
         .set_preferred_username(Some(EndUserUsername::new("admin@example.com".into())))
@@ -373,7 +379,7 @@ mod tests {
             assert_eq!(principal.is_admin(&provider.config), expected);
             let now = Utc::now().timestamp();
             assert!((now + 7190..=now + 7200).contains(&principal.expires_at));
-            assert!(!principal.csrf_token.is_empty());
+            assert_ne!(principal.csrf_token, "");
         }
     }
 

@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import AuthControls from "@/components/ui/auth/AuthControls";
+import { AuthControls } from "@/components/ui/auth/AuthControls";
 import { currentSession } from "@/lib/api/generated/sdk.gen";
 
 vi.mock("@/lib/api/generated/sdk.gen", () => ({

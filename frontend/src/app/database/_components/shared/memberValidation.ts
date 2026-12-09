@@ -13,12 +13,61 @@ export function validateSocialUsername(value: string) {
 export function validateDiscordId(value: string, username: string) {
   const id = value.trim();
 
-  if (!id)
-    return username.trim() ? "Discord ID is required with a username" : null;
+  if (id === "") {
+    return username.trim() === "" ?
+        null
+      : "Discord ID is required with a username";
+  }
 
   return (
       /^\d+$/.test(id) && BigInt(id) > 0n && BigInt(id) <= 18446744073709551615n
     ) ?
       null
     : "Enter a valid Discord ID";
+}
+
+export function validateSecondaryEmails(
+  emails: string[],
+  values: { email: string },
+) {
+  const seen = new Set([values.email.trim().toLowerCase()]);
+
+  for (const raw of emails) {
+    const email = raw.trim().toLowerCase();
+
+    if (email === "") {
+      continue;
+    }
+
+    if (validateEmail(email) !== null) {
+      return `"${raw.trim()}" is not a valid email`;
+    }
+
+    if (seen.has(email)) {
+      return `"${raw.trim()}" is a duplicate`;
+    }
+
+    seen.add(email);
+  }
+
+  return null;
+}
+
+export function validateJoinedAtInput(value: string) {
+  if (value === "") {
+    return null;
+  }
+
+  const time = new Date(value).getTime();
+
+  if (Number.isNaN(time)) {
+    return "Enter a valid date and time";
+  }
+
+  return time > Date.now() ? "Joined at must not be in the future" : null;
+}
+
+export function validateRequired(label: string) {
+  return (value: string) =>
+    value.trim() === "" ? `${label} is required` : null;
 }
