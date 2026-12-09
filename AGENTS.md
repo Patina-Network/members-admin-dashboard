@@ -2,7 +2,7 @@
 
 members-admin-dashboard is a React UI (`frontend/`) served by a Rust HTTP backend (`src/`). The backend calls the members admin service through a generated gRPC client. It does not run a gRPC server or connect to the members database. CI scripts live in `.ci/scripts/`; workflows and composite actions live in `.github/`.
 
-These rules apply to every change, whether a person or an agent makes it. They are adapted from the [fin style guide](https://github.com/tahminator/fin/blob/main/STYLEGUIDE.md) to this repo's stack. [README.md](README.md) covers setup, authentication, the HTTP API and environment variables. Read the relevant README section before changing behavior, and update it in the same change when behavior changes.
+These rules apply to every change, whether a person or an agent makes it. They are adapted from the [fin style guide](https://github.com/tahminator/fin/blob/main/STYLEGUIDE.md) to this repo's stack. [README.md](README.md) covers setup and checks, [src/README.md](src/README.md) covers authentication, the HTTP API and environment variables, and [frontend/README.md](frontend/README.md) covers frontend development. Read the relevant README before changing behavior, and update it in the same change when behavior changes.
 
 Before finishing a change, run `just lint` and `just test`. Both must pass.
 
