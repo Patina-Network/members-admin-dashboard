@@ -20,7 +20,7 @@ const columnLabels = [
   "First name",
   "Last name",
   "Discord",
-  "Role",
+  "Roles",
   "Additional info",
   "Actions",
 ];

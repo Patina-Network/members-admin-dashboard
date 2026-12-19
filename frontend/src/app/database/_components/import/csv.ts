@@ -1,7 +1,10 @@
 import type { CsvMemberRow } from "@/app/database/_components/shared/types";
 import type { BulkMembers, NewMember } from "@/lib/api/types";
 
-import { isMemberRole } from "@/app/database/_components/shared/memberRoles";
+import {
+  isMemberRole,
+  roleOptions,
+} from "@/app/database/_components/shared/memberRoles";
 import {
   validateDiscordId,
   validateEmail,
@@ -26,7 +29,7 @@ export const columns = [
   "school",
   "grad_date",
   "profile",
-  "role",
+  "roles",
   "secondary_emails",
 ] as const;
 
@@ -144,7 +147,9 @@ function isCsvColumn(key: string): key is CsvColumn {
   return (columns as readonly string[]).includes(key);
 }
 
-function parseHeader(header: string[] | undefined): CsvColumn[] {
+function parseHeader(rawHeader: string[] | undefined): CsvColumn[] {
+  const header = rawHeader?.map((key) => (key === "role" ? "roles" : key));
+
   if (
     header === undefined ||
     new Set(header).size !== header.length ||
@@ -163,11 +168,11 @@ function isFilled(value: string | null | undefined): value is string {
   return typeof value === "string";
 }
 
-function splitSecondaryEmails(value: string | null | undefined) {
+function splitList(value: string | null | undefined) {
   return (value ?? "")
     .split(";")
-    .map((email) => email.trim())
-    .filter((email) => email !== "");
+    .map((item) => item.trim())
+    .filter((item) => item !== "");
 }
 
 function isValidJoinedAt(value: string) {
@@ -219,11 +224,11 @@ const rowChecks: RowCheck[] = [
       );
   },
   (member) =>
-    isFilled(member.role) && !isMemberRole(member.role) ?
-      "role must be board, mentor, or mentee."
-    : null,
+    splitList(member.roles).every(isMemberRole) ?
+      null
+    : `roles must be one or more of ${roleOptions.map(({ value }) => value).join(", ")}, separated by semicolons.`,
   (member) => {
-    const invalid = splitSecondaryEmails(member.secondary_emails).find(
+    const invalid = splitList(member.secondary_emails).find(
       (email) => validateEmail(email) !== null,
     );
 
@@ -240,8 +245,14 @@ function toNewMember(raw: RawMember): NewMember {
     member["joined_at"] = new Date(raw.joined_at).toISOString();
   }
 
+  if (isFilled(raw.roles)) {
+    const roles = [...new Set(splitList(raw.roles))];
+
+    member["roles"] = roles.length > 0 ? roles : null;
+  }
+
   if (isFilled(raw.secondary_emails)) {
-    const secondaryEmails = splitSecondaryEmails(raw.secondary_emails);
+    const secondaryEmails = splitList(raw.secondary_emails);
 
     member["secondary_emails"] =
       secondaryEmails.length > 0 ? secondaryEmails : null;

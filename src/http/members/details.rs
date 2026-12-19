@@ -60,7 +60,12 @@ mod tests {
         member.industry = Some("Technology".into());
         member.school = Some("Example University".into());
         member.grad_date = Some("Spring 2028".into());
-        member.role = Some(members::MemberRole::Mentor as i32);
+        member.roles = Some(members::MemberRoles {
+            values: vec![
+                members::MemberRole::Mentor as i32,
+                members::MemberRole::Donor as i32,
+            ],
+        });
 
         let admin = FakeAdmin {
             get_response: found(Some(member)),
@@ -83,7 +88,7 @@ mod tests {
         assert_eq!(body["industry"], "Technology");
         assert_eq!(body["school"], "Example University");
         assert_eq!(body["grad_date"], "Spring 2028");
-        assert_eq!(body["role"], "mentor");
+        assert_eq!(body["roles"], serde_json::json!(["mentor", "donor"]));
         assert_eq!(body["updated_at"], "2020-01-01T00:00:00Z");
         assert!(body.get("archived_at").is_none());
     }
@@ -148,29 +153,27 @@ mod tests {
 
     #[tokio::test]
     async fn details_serializes_every_role_and_handles_missing_timestamps() {
-        for (role, expected) in [
+        for (values, expected) in [
             (
-                Some(members::MemberRole::Board as i32),
-                serde_json::json!("board"),
+                Some(vec![
+                    members::MemberRole::Board as i32,
+                    members::MemberRole::Mentor as i32,
+                    members::MemberRole::Mentee as i32,
+                    members::MemberRole::Donor as i32,
+                    members::MemberRole::Volunteer as i32,
+                ]),
+                serde_json::json!(["board", "mentor", "mentee", "donor", "volunteer"]),
             ),
             (
-                Some(members::MemberRole::Mentor as i32),
-                serde_json::json!("mentor"),
-            ),
-            (
-                Some(members::MemberRole::Mentee as i32),
-                serde_json::json!("mentee"),
-            ),
-            (
-                Some(members::MemberRole::Unspecified as i32),
+                Some(vec![members::MemberRole::Unspecified as i32, i32::MAX]),
                 serde_json::Value::Null,
             ),
-            (Some(i32::MAX), serde_json::Value::Null),
+            (Some(vec![]), serde_json::Value::Null),
             (None, serde_json::Value::Null),
         ] {
             let admin = FakeAdmin {
                 get_response: found(Some(SensitiveMember {
-                    role,
+                    roles: values.map(|values| members::MemberRoles { values }),
                     ..sensitive_member()
                 })),
                 ..Default::default()
@@ -179,7 +182,7 @@ mod tests {
 
             assert_eq!(response.status(), StatusCode::OK);
             let body = json_body(response).await;
-            assert_eq!(body["role"], expected);
+            assert_eq!(body["roles"], expected);
             assert_eq!(body["updated_at"], "");
         }
     }

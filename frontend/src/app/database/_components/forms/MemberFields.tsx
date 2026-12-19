@@ -1,4 +1,4 @@
-import { Accordion, NativeSelect, TextInput, Textarea } from "@mantine/core";
+import { Accordion, Checkbox, Group, TextInput, Textarea } from "@mantine/core";
 
 import type { MemberFieldsProps } from "@/app/database/_components/shared/types";
 
@@ -41,12 +41,18 @@ export function MemberFields({
         readOnly={joinedAtReadOnly}
         disabled={pending}
       />
-      <NativeSelect
-        {...form.getInputProps("role")}
-        label="Role"
-        data={roleOptions}
-        disabled={pending}
-      />
+      <Checkbox.Group {...form.getInputProps("roles")} label="Roles">
+        <Group mt="xs">
+          {roleOptions.map(({ value, label }) => (
+            <Checkbox
+              key={value}
+              value={value}
+              label={label}
+              disabled={pending}
+            />
+          ))}
+        </Group>
+      </Checkbox.Group>
       <Accordion
         variant="contained"
         radius="md"
