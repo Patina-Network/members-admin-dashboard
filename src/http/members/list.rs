@@ -19,6 +19,7 @@ pub struct MemberListQuery {
     page: u32,
     #[serde(default = "default_page_size")]
     page_size: u32,
+    /// Comma-separated roles. Returns members that have at least one of them.
     #[serde(default)]
     roles: String,
 }
