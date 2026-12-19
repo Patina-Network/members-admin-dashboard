@@ -13,17 +13,11 @@ export function RoleFilter({ roles, onChange }: RoleFilterProps) {
         </Button>
       </Popover.Target>
       <Popover.Dropdown>
-        <Checkbox.Group label="Role" value={roles} onChange={onChange}>
+        <Checkbox.Group label="Roles" value={roles} onChange={onChange}>
           <Stack gap="xs" mt="xs">
-            {roleOptions
-              .filter((option) => option.value)
-              .map((option) => (
-                <Checkbox
-                  key={option.value}
-                  value={option.value}
-                  label={option.label}
-                />
-              ))}
+            {roleOptions.map(({ value, label }) => (
+              <Checkbox key={value} value={value} label={label} />
+            ))}
           </Stack>
         </Checkbox.Group>
       </Popover.Dropdown>

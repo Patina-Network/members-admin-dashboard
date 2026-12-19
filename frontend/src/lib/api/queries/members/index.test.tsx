@@ -45,7 +45,7 @@ const member: Member = {
   linkedin_username: "linked-alice",
   career: "Engineer",
   industry: "Technology",
-  role: "mentor",
+  roles: ["mentor"],
 };
 const key = listQueryKey({
   query: { query: "", page: 1, page_size: 10, roles: "" },

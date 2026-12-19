@@ -50,7 +50,7 @@ const member: MemberDetails = {
   joined_at: null,
   discord_id: null,
   discord_username: null,
-  role: null,
+  roles: null,
   linkedin_username: null,
   career: null,
 };
@@ -185,9 +185,7 @@ function mockMemberPages(members: MemberDetails[], total = members.length) {
     const matches = members.filter(
       (row) =>
         (roles.length === 0 ||
-          (row.role !== null &&
-            row.role !== undefined &&
-            roles.includes(row.role))) &&
+          row.roles?.some((role) => roles.includes(role)) === true) &&
         (!prefix ||
           [row.first_name, row.last_name, row.email].some((value) =>
             value.toLowerCase().startsWith(prefix),
@@ -215,7 +213,7 @@ beforeEach(() => {
       grad_date: "Spring 2028",
       preferred_communications: ["email", "discord"],
       profile: "Existing notes",
-      role: "mentor",
+      roles: ["mentor"],
     },
   });
   vi.mocked(currentSession).mockResolvedValue({
@@ -307,7 +305,7 @@ describe("add member", () => {
         grad_date: null,
         preferred_communications: null,
         profile: null,
-        role: null,
+        roles: null,
         secondary_emails: [],
       },
     });
@@ -333,12 +331,13 @@ describe("add member", () => {
       name: /Social & Professional/,
     });
     expect(details).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByLabelText("Role")).toBeVisible();
+    expect(screen.getByRole("group", { name: "Roles" })).toBeVisible();
 
     await user.click(details);
     expect(details).toHaveAttribute("aria-expanded", "true");
 
-    await user.selectOptions(screen.getByLabelText("Role"), "mentor");
+    await user.click(screen.getByRole("checkbox", { name: "Mentor" }));
+    await user.click(screen.getByRole("checkbox", { name: "Donor" }));
     await user.type(screen.getByLabelText("Discord ID"), "123");
 
     await user.click(details);
@@ -382,7 +381,7 @@ describe("add member", () => {
           grad_date: "Spring 2028",
           preferred_communications: ["discord", "linked_in"],
           profile: "Private notes",
-          role: "mentor",
+          roles: ["mentor", "donor"],
         }),
       }),
     );
@@ -659,7 +658,7 @@ describe("edit member", () => {
           career: null,
           industry: null,
           profile: null,
-          role: "mentor",
+          roles: ["mentor"],
         },
       });
       vi.mocked(update).mockResolvedValue(savedMember());
@@ -752,7 +751,7 @@ describe("edit member", () => {
         career: null,
         industry: null,
         profile: null,
-        role: null,
+        roles: null,
       },
     });
 
@@ -817,7 +816,7 @@ describe("edit member", () => {
     await user.clear(screen.getByLabelText("LinkedIn Username"));
     await user.clear(await screen.findByRole("textbox", { name: "Career" }));
     await user.clear(screen.getByLabelText("Profile notes"));
-    await user.selectOptions(screen.getByLabelText("Role"), "");
+    await user.click(screen.getByRole("checkbox", { name: "Mentor" }));
 
     submitForm();
     await waitFor(() =>
@@ -827,7 +826,7 @@ describe("edit member", () => {
             linkedin_username: null,
             career: null,
             profile: null,
-            role: null,
+            roles: null,
           }),
         }),
       ),
@@ -883,7 +882,8 @@ describe("edit member", () => {
     await user.click(screen.getByRole("checkbox", { name: "Phone Number" }));
     await user.clear(screen.getByLabelText("Profile notes"));
     await user.type(screen.getByLabelText("Profile notes"), "Updated notes");
-    await user.selectOptions(screen.getByLabelText("Role"), "board");
+    expect(screen.getByRole("checkbox", { name: "Mentor" })).toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: "Volunteer" }));
 
     vi.mocked(list).mockResolvedValue(memberList([changed]));
     submitForm();
@@ -900,7 +900,7 @@ describe("edit member", () => {
           grad_date: null,
           preferred_communications: ["discord", "phone_number"],
           profile: "Updated notes",
-          role: "board",
+          roles: ["mentor", "volunteer"],
         },
       }),
     );
@@ -1104,7 +1104,7 @@ describe("member list states", () => {
           discord_username: "deltaherb",
           discord_id: "999",
           joined_at: "2026-10-28T21:00:00Z",
-          role: "mentor",
+          roles: ["mentor", "donor"],
           linkedin_username: "angela",
           career: "Engineer",
           school: "Example University",
@@ -1116,7 +1116,7 @@ describe("member list states", () => {
 
     renderPage();
     expect(await screen.findByText("deltaherb")).toBeInTheDocument();
-    expect(screen.getByText("Mentor")).toBeInTheDocument();
+    expect(screen.getByText("Mentor, Donor")).toBeInTheDocument();
     expect(screen.queryByText("Joined at:")).not.toBeInTheDocument();
 
     await userEvent.click(
@@ -1685,21 +1685,21 @@ it("filters by role from the button under Add and keeps that filter in the URL",
       member_id: 1,
       first_name: "Sofia",
       email: "sofia@example.com",
-      role: "mentee",
+      roles: ["mentee"],
     },
     {
       ...member,
       member_id: 2,
       first_name: "Frank",
       email: "frank@example.com",
-      role: "mentor",
+      roles: ["mentor"],
     },
     {
       ...member,
       member_id: 3,
       first_name: "Anna",
       email: "anna@example.com",
-      role: null,
+      roles: null,
     },
   ]);
 
@@ -1730,6 +1730,56 @@ it("filters by role from the button under Add and keeps that filter in the URL",
   expect(screen.queryByText("1 matching member")).not.toBeInTheDocument();
 });
 
+it("filters by donor and volunteer, alone and together", async () => {
+  mockMemberPages([
+    {
+      ...member,
+      member_id: 1,
+      email: "both@example.com",
+      roles: ["mentor", "donor"],
+    },
+    {
+      ...member,
+      member_id: 2,
+      email: "volunteer@example.com",
+      roles: ["volunteer"],
+    },
+    {
+      ...member,
+      member_id: 3,
+      email: "mentor@example.com",
+      roles: ["mentor"],
+    },
+  ]);
+
+  renderPage(false, "/database?page=1");
+  const user = userEvent.setup();
+  await screen.findByText("mentor@example.com");
+
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  await user.click(screen.getByRole("checkbox", { name: "Donor" }));
+
+  expect(await screen.findByText("1 matching member")).toBeInTheDocument();
+  expect(screen.getByText("both@example.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent("role=donor");
+
+  await user.click(screen.getByRole("checkbox", { name: "Volunteer" }));
+
+  expect(await screen.findByText("2 matching members")).toBeInTheDocument();
+  expect(screen.getByText("both@example.com")).toBeInTheDocument();
+  expect(screen.getByText("volunteer@example.com")).toBeInTheDocument();
+  expect(screen.queryByText("mentor@example.com")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+    "role=donor&role=volunteer",
+  );
+
+  await user.click(screen.getByRole("checkbox", { name: "Donor" }));
+
+  expect(await screen.findByText("1 matching member")).toBeInTheDocument();
+  expect(screen.getByText("volunteer@example.com")).toBeInTheDocument();
+  expect(screen.queryByText("both@example.com")).not.toBeInTheDocument();
+});
+
 it.each(["/database?page=2", "/database?page=2&search=Ada&role=mentor"])(
   "shows a created member through refresh from %s",
   async (entry) => {
@@ -1738,7 +1788,7 @@ it.each(["/database?page=2", "/database?page=2&search=Ada&role=mentor"])(
       member_id: i + 1,
       email: `old${i}@example.com`,
       first_name: "Ada",
-      role: "mentor" as const,
+      roles: ["mentor" as const],
     }));
 
     const pending = deferred<MemberListResult>();
@@ -1751,7 +1801,7 @@ it.each(["/database?page=2", "/database?page=2&search=Ada&role=mentor"])(
       member_id: 12,
       email: "new@example.com",
       first_name: "Zoe",
-      role: "mentee" as const,
+      roles: ["mentee" as const],
     };
     vi.mocked(create).mockResolvedValue({ ...savedMember(), data: created });
 
@@ -1880,8 +1930,18 @@ it("previews CSV, cancels to upload, submits bulk once despite a double click an
     expect.objectContaining({
       body: {
         members: [
-          { email: "a@b.com", first_name: "A", last_name: "B", role: "mentor" },
-          { email: "a@b.com", first_name: "A", last_name: "B", role: "mentee" },
+          {
+            email: "a@b.com",
+            first_name: "A",
+            last_name: "B",
+            roles: ["mentor"],
+          },
+          {
+            email: "a@b.com",
+            first_name: "A",
+            last_name: "B",
+            roles: ["mentee"],
+          },
         ],
         mode: "create",
       },

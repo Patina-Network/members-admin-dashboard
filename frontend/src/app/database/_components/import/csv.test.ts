@@ -25,10 +25,27 @@ describe("CSV import", () => {
     "email,first_name,last_name\ninvalid,A,B",
     "email,first_name,last_name,discord_id\na@b.com,A,B,123",
     "email,first_name,last_name,role\na@b.com,A,B,admin",
+    "email,first_name,last_name,roles\na@b.com,A,B,donor;admin",
+    "email,first_name,last_name,role,roles\na@b.com,A,B,donor,mentor",
     "email,email,first_name,last_name\na@b.com,a@b.com,A,B",
   ])("rejects invalid CSV: %s", (csv) => {
     expect(() => parseMembersCsv(csv)).toThrow();
   });
+
+  it.each(["role", "roles"])(
+    "reads several roles from the %s column",
+    (column) => {
+      const rows = parseMembersCsv(
+        `email,first_name,last_name,${column}\na@b.com,A,B,mentor; donor;donor\nc@d.com,C,D,volunteer\ne@f.com,E,F,`,
+      );
+
+      expect(rows.map((row) => row.member.roles)).toEqual([
+        ["mentor", "donor"],
+        ["volunteer"],
+        null,
+      ]);
+    },
+  );
 
   it("preserves duplicate rows for create operations to report failures", () => {
     expect(

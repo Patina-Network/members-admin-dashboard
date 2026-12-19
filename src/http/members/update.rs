@@ -112,7 +112,7 @@ mod tests {
             ("joined_at", "2999-01-01T00:00:00Z"),
             ("linkedin_username", "https://linkedin.com/in/person"),
             ("instagram_username", "@person"),
-            ("role", "unknown"),
+            ("roles", "unknown"),
             ("discord_id", "abc"),
             ("discord_username", "person"),
         ] {
@@ -145,7 +145,7 @@ mod tests {
                     "school",
                     "grad_date",
                     "profile",
-                    "role",
+                    "roles",
                 ] {
                     input[field] = serde_json::Value::Null;
                 }
@@ -177,10 +177,7 @@ mod tests {
                 assert_eq!(field.as_deref(), expected);
             }
 
-            assert_eq!(
-                input.role,
-                clear.then_some(members::MemberRole::Unspecified as i32)
-            );
+            assert_eq!(input.roles, clear.then(members::MemberRoles::default));
             assert!(input.joined_at.is_none());
         }
     }
@@ -237,7 +234,7 @@ mod tests {
         assert!(input.last_name.is_none());
         assert!(input.discord_id.is_none());
         assert!(input.discord_username.is_none());
-        assert!(input.role.is_none());
+        assert!(input.roles.is_none());
         assert!(input.joined_at.is_none());
     }
 
