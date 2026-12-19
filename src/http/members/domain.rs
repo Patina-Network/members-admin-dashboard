@@ -18,12 +18,17 @@ use crate::{
     util::{trim_string, trim_string_or_clear},
 };
 
-#[derive(Clone, Copy, Deserialize, Serialize, utoipa::ToSchema)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, strum::EnumString, utoipa::ToSchema,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
 pub enum MemberRole {
     Board,
     Mentor,
     Mentee,
+    Donor,
+    Volunteer,
 }
 
 impl From<MemberRole> for i32 {
@@ -32,6 +37,8 @@ impl From<MemberRole> for i32 {
             MemberRole::Board => members::MemberRole::Board as i32,
             MemberRole::Mentor => members::MemberRole::Mentor as i32,
             MemberRole::Mentee => members::MemberRole::Mentee as i32,
+            MemberRole::Donor => members::MemberRole::Donor as i32,
+            MemberRole::Volunteer => members::MemberRole::Volunteer as i32,
         }
     }
 }
@@ -44,6 +51,8 @@ impl TryFrom<i32> for MemberRole {
             Ok(members::MemberRole::Board) => Ok(MemberRole::Board),
             Ok(members::MemberRole::Mentor) => Ok(MemberRole::Mentor),
             Ok(members::MemberRole::Mentee) => Ok(MemberRole::Mentee),
+            Ok(members::MemberRole::Donor) => Ok(MemberRole::Donor),
+            Ok(members::MemberRole::Volunteer) => Ok(MemberRole::Volunteer),
             _ => Err(()),
         }
     }
@@ -106,6 +115,22 @@ fn preferences_request(methods: Vec<CommunicationMethod>) -> members::PreferredC
     }
 }
 
+fn stored_roles(value: Option<members::MemberRoles>) -> Option<Vec<MemberRole>> {
+    let roles: Vec<_> = value?
+        .values
+        .into_iter()
+        .filter_map(|role| role.try_into().ok())
+        .collect();
+
+    (!roles.is_empty()).then_some(roles)
+}
+
+fn roles_request(roles: Vec<MemberRole>) -> members::MemberRoles {
+    members::MemberRoles {
+        values: roles.into_iter().map(Into::into).collect(),
+    }
+}
+
 fn stored_emails(value: Option<members::SecondaryEmails>) -> Option<Vec<String>> {
     let emails = value?.emails;
 
@@ -145,7 +170,7 @@ pub struct Member {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preferred_communications: Option<Vec<CommunicationMethod>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub role: Option<MemberRole>,
+    pub roles: Option<Vec<MemberRole>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub secondary_emails: Option<Vec<String>>,
 }
@@ -167,7 +192,7 @@ impl From<members::Member> for Member {
             school: value.school,
             grad_date: value.grad_date,
             preferred_communications: stored_preferences(value.preferred_communications),
-            role: value.role.and_then(|role| role.try_into().ok()),
+            roles: stored_roles(value.roles),
             secondary_emails: stored_emails(value.secondary_emails),
         }
     }
@@ -190,7 +215,7 @@ impl From<SensitiveMember> for Member {
             school: value.school,
             grad_date: value.grad_date,
             preferred_communications: stored_preferences(value.preferred_communications),
-            role: value.role.and_then(|role| role.try_into().ok()),
+            roles: stored_roles(value.roles),
             secondary_emails: stored_emails(value.secondary_emails),
         }
     }
@@ -273,7 +298,7 @@ pub struct NewMember {
     pub grad_date: Option<String>,
     pub preferred_communications: Option<Vec<CommunicationMethod>>,
     pub profile: Option<String>,
-    pub role: Option<MemberRole>,
+    pub roles: Option<Vec<MemberRole>>,
     pub secondary_emails: Option<Vec<String>>,
 }
 
@@ -311,7 +336,10 @@ impl TryFrom<NewMember> for CreateMemberRequest {
                 .filter(|methods| !methods.is_empty())
                 .map(preferences_request),
             profile: trim_string(input.profile),
-            role: input.role.map(Into::into),
+            roles: input
+                .roles
+                .filter(|roles| !roles.is_empty())
+                .map(roles_request),
             secondary_emails: input
                 .secondary_emails
                 .map(emails_request)
@@ -443,7 +471,7 @@ pub struct MemberUpdate {
     #[serde(default, deserialize_with = "deserialize_update")]
     pub profile: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_update")]
-    pub role: Option<Option<MemberRole>>,
+    pub roles: Option<Option<Vec<MemberRole>>>,
     #[serde(default, deserialize_with = "deserialize_update")]
     pub secondary_emails: Option<Option<Vec<String>>>,
 }
@@ -487,9 +515,9 @@ impl MemberUpdate {
                 .preferred_communications
                 .map(|methods| preferences_request(methods.unwrap_or_default())),
             profile: trim_string_or_clear(self.profile),
-            role: self
-                .role
-                .map(|role| role.map_or(members::MemberRole::Unspecified as i32, Into::into)),
+            roles: self
+                .roles
+                .map(|roles| roles_request(roles.unwrap_or_default())),
             secondary_emails: self
                 .secondary_emails
                 .map(|emails| emails_request(emails.unwrap_or_default())),
@@ -688,7 +716,7 @@ mod tests {
             grad_date: None,
             preferred_communications: None,
             profile: None,
-            role: None,
+            roles: None,
             secondary_emails: None,
         }
     }
@@ -700,7 +728,7 @@ mod tests {
         "linkedin_username": " alex ",
         "instagram_username": " alex.photo ", "career": " Engineer ",
         "industry": " Technology ", "school": " Example University ", "grad_date": " Spring 2028 ",
-        "profile": " Private notes ", "role": "board"
+        "profile": " Private notes ", "roles": ["board", "donor"]
     }))
     .unwrap();
 
@@ -714,7 +742,13 @@ mod tests {
         assert_eq!(request.school.as_deref(), Some("Example University"));
         assert_eq!(request.grad_date.as_deref(), Some("Spring 2028"));
         assert_eq!(request.profile.as_deref(), Some("Private notes"));
-        assert_eq!(request.role, Some(members::MemberRole::Board as i32));
+        assert_eq!(
+            request.roles.unwrap().values,
+            [
+                members::MemberRole::Board as i32,
+                members::MemberRole::Donor as i32
+            ]
+        );
     }
 
     #[test]
@@ -734,7 +768,7 @@ mod tests {
             grad_date: None,
             preferred_communications: None,
             profile: Some(None),
-            role: None,
+            roles: None,
             secondary_emails: Some(Some(vec!["  ".into(), "  another@example.com  ".into()])),
         };
 
@@ -777,7 +811,7 @@ mod tests {
                 grad_date: None,
                 preferred_communications: None,
                 profile: None,
-                role: None,
+                roles: None,
                 secondary_emails: None,
             };
 
@@ -799,7 +833,7 @@ mod tests {
             grad_date: None,
             preferred_communications: None,
             profile: None,
-            role: None,
+            roles: None,
             secondary_emails: None,
         };
 
@@ -831,7 +865,7 @@ mod tests {
                 grad_date: None,
                 preferred_communications: None,
                 profile: None,
-                role: None,
+                roles: None,
                 secondary_emails: None,
             };
 
@@ -848,20 +882,46 @@ mod tests {
             (super::MemberRole::Board, members::MemberRole::Board),
             (super::MemberRole::Mentor, members::MemberRole::Mentor),
             (super::MemberRole::Mentee, members::MemberRole::Mentee),
+            (super::MemberRole::Donor, members::MemberRole::Donor),
+            (super::MemberRole::Volunteer, members::MemberRole::Volunteer),
         ] {
             let mut input = new_member();
-            input.role = Some(role);
+            input.roles = Some(vec![role]);
             let request = CreateMemberRequest::try_from(input).unwrap();
 
-            assert_eq!(request.role, Some(expected as i32));
+            assert_eq!(request.roles.unwrap().values, [expected as i32]);
         }
 
-        assert!(
-            CreateMemberRequest::try_from(new_member())
-                .unwrap()
-                .role
-                .is_none()
-        );
+        for blank in [None, Some(vec![])] {
+            let request = CreateMemberRequest::try_from(NewMember {
+                roles: blank,
+                ..new_member()
+            })
+            .unwrap();
+
+            assert!(request.roles.is_none());
+        }
+    }
+
+    #[test]
+    fn update_keeps_clears_or_replaces_roles() {
+        for (body, expected) in [
+            (serde_json::json!({}), None),
+            (serde_json::json!({ "roles": null }), Some(vec![])),
+            (serde_json::json!({ "roles": [] }), Some(vec![])),
+            (
+                serde_json::json!({ "roles": ["mentor", "donor", "volunteer"] }),
+                Some(vec![3, 4, 5]),
+            ),
+        ] {
+            let mut input = body;
+            input["expected_updated_at"] = "2020-01-01T00:00:00Z".into();
+            let input: super::MemberUpdate = serde_json::from_value(input).unwrap();
+
+            let request = input.into_request(42).unwrap();
+
+            assert_eq!(request.roles.map(|sent| sent.values), expected);
+        }
     }
 
     #[test]
@@ -1106,13 +1166,20 @@ mod tests {
 
     #[test]
     fn public_member_fields_match_details_without_exposing_profile() {
-        for (role, expected) in [
+        for (roles, expected) in [
             (None, None),
-            (Some(0), None),
-            (Some(1), Some("board")),
-            (Some(2), Some("mentee")),
-            (Some(3), Some("mentor")),
-            (Some(99), None),
+            (Some(vec![]), None),
+            (Some(vec![0, 99]), None),
+            (Some(vec![1]), Some(serde_json::json!(["board"]))),
+            (
+                Some(vec![2, 3, 4, 5, 99]),
+                Some(serde_json::json!([
+                    "mentee",
+                    "mentor",
+                    "donor",
+                    "volunteer"
+                ])),
+            ),
         ] {
             let stored = SensitiveMember {
                 member_id: 42,
@@ -1123,7 +1190,7 @@ mod tests {
                 school: Some("Example University".into()),
                 grad_date: Some("Spring 2028".into()),
                 profile: Some("Private notes".into()),
-                role,
+                roles: roles.map(|values| members::MemberRoles { values }),
                 ..Default::default()
             };
 
@@ -1137,7 +1204,7 @@ mod tests {
                 "industry",
                 "school",
                 "grad_date",
-                "role",
+                "roles",
             ] {
                 assert_eq!(public.get(field), details.get(field), "{field}");
             }
@@ -1148,10 +1215,7 @@ mod tests {
             assert_eq!(public["industry"], "Technology");
             assert_eq!(public["school"], "Example University");
             assert_eq!(public["grad_date"], "Spring 2028");
-            assert_eq!(
-                public.get("role").and_then(|value| value.as_str()),
-                expected
-            );
+            assert_eq!(public.get("roles"), expected.as_ref());
             assert!(public.get("profile").is_none());
             assert_eq!(details["profile"], "Private notes");
         }

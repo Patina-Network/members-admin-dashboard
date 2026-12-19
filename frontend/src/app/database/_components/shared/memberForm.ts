@@ -27,7 +27,7 @@ export const emptyMemberForm: MemberFormValues = {
   gradDate: "",
   preferredCommunications: [],
   profile: "",
-  role: "",
+  roles: [],
   secondaryEmails: [],
 };
 
@@ -46,7 +46,7 @@ const updatableFields: [keyof MemberFormValues, UpdatableField][] = [
   ["gradDate", "grad_date"],
   ["preferredCommunications", "preferred_communications"],
   ["profile", "profile"],
-  ["role", "role"],
+  ["roles", "roles"],
 ];
 
 const discordFields = new Set<keyof MemberFormValues>([
@@ -124,7 +124,7 @@ export function toNewMember(values: MemberFormValues): NewMember {
         values.preferredCommunications
       : null,
     profile: optionalText(values.profile),
-    role: values.role === "" ? null : values.role,
+    roles: values.roles.length > 0 ? values.roles : null,
   };
 }
 
@@ -157,7 +157,7 @@ export function memberToFormValues(
     gradDate: member.grad_date ?? "",
     preferredCommunications: member.preferred_communications ?? [],
     profile: member.profile ?? "",
-    role: member.role ?? "",
+    roles: member.roles ?? [],
     discordId: member.discord_id ?? "",
     discordUsername: member.discord_username ?? "",
   };
