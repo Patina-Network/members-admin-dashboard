@@ -228,6 +228,19 @@ mod tests {
             ("mentee", vec![members::MemberRole::Mentee]),
             ("donor", vec![members::MemberRole::Donor]),
             ("volunteer", vec![members::MemberRole::Volunteer]),
+            ("googler", vec![members::MemberRole::Googler]),
+            (
+                "recruitment_lead",
+                vec![members::MemberRole::RecruitmentLead],
+            ),
+            (
+                "mentor,googler,recruitment_lead",
+                vec![
+                    members::MemberRole::Mentor,
+                    members::MemberRole::Googler,
+                    members::MemberRole::RecruitmentLead,
+                ],
+            ),
             (
                 "donor,volunteer",
                 vec![members::MemberRole::Donor, members::MemberRole::Volunteer],
