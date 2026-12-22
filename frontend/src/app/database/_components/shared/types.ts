@@ -3,6 +3,7 @@ import type {
   CommunicationMethod,
   Member,
   MemberDetails,
+  MemberRole,
   NewMember,
 } from "@/lib/api/types";
 
@@ -28,7 +29,7 @@ export type MemberFormValues = {
   gradDate: string;
   preferredCommunications: CommunicationMethod[];
   profile: string;
-  role: NonNullable<NewMember["role"]> | "";
+  roles: MemberRole[];
 };
 
 export type EditMemberModalProps = {

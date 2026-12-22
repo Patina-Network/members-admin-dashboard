@@ -3,7 +3,7 @@ use members_grpc_service::members::{self};
 use serde::Deserialize;
 
 use super::MembersApi;
-use super::domain::{ListResponse, Member, MemberList};
+use super::domain::{ListResponse, Member, MemberList, MemberRole};
 use crate::{
     grpc::{self, MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamError},
     metrics::GrpcMethod,
@@ -60,11 +60,10 @@ pub async fn list<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
         query
             .roles
             .split(',')
-            .map(|role| match role {
-                "board" => Ok(members::MemberRole::Board as i32),
-                "mentor" => Ok(members::MemberRole::Mentor as i32),
-                "mentee" => Ok(members::MemberRole::Mentee as i32),
-                _ => Err(UpstreamError::InvalidArgument),
+            .map(|role| {
+                role.parse::<MemberRole>()
+                    .map(i32::from)
+                    .map_err(|_| UpstreamError::InvalidArgument)
             })
             .collect::<Result<Vec<_>, _>>()?
     };
@@ -221,6 +220,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn forwards_every_role_filter() {
+        for (roles, expected) in [
+            ("board", vec![members::MemberRole::Board]),
+            ("mentor", vec![members::MemberRole::Mentor]),
+            ("mentee", vec![members::MemberRole::Mentee]),
+            ("donor", vec![members::MemberRole::Donor]),
+            ("volunteer", vec![members::MemberRole::Volunteer]),
+            (
+                "donor,volunteer",
+                vec![members::MemberRole::Donor, members::MemberRole::Volunteer],
+            ),
+        ] {
+            let client = FakeMembers::pages([page(&[42])]);
+            let uri = format!("/api/members?roles={roles}");
+            let response = super::list(
+                api_with_timeout(client.clone(), FakeAdmin::default(), Duration::from_secs(1)),
+                Query::try_from_uri(&uri.parse::<Uri>().unwrap()),
+            )
+            .await
+            .into_response();
+
+            assert_eq!(response.status(), StatusCode::OK);
+
+            let expected: Vec<_> = expected.into_iter().map(|role| role as i32).collect();
+            assert_eq!(sent(&client.list_requests)[0].roles, expected);
+        }
+    }
+
+    #[tokio::test]
     async fn rejects_invalid_pagination_before_calling_upstream() {
         for query in [
             "page=0",
@@ -228,6 +256,7 @@ mod tests {
             "page_size=0",
             "page_size=101",
             "roles=unknown",
+            "roles=donor,unknown",
         ] {
             let client = FakeMembers::default();
             let result = super::list(

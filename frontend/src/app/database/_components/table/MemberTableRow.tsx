@@ -5,7 +5,6 @@ import type { MemberTableRowProps } from "@/app/database/_components/shared/type
 import { display } from "@/app/database/_components/shared/display";
 import { roleLabels } from "@/app/database/_components/shared/memberRoles";
 import { MemberDetailsRow } from "@/app/database/_components/table/MemberDetailsRow";
-import { EMPTY_ON_UI } from "@/lib/const";
 
 export function MemberTableRow({
   member,
@@ -34,9 +33,7 @@ export function MemberTableRow({
         <Table.Td>{member.last_name}</Table.Td>
         <Table.Td>{display(member.discord_username)}</Table.Td>
         <Table.Td>
-          {member.role === null || member.role === undefined ?
-            EMPTY_ON_UI
-          : roleLabels[member.role]}
+          {display(member.roles?.map((role) => roleLabels[role]).join(", "))}
         </Table.Td>
         <Table.Td>
           <Button
