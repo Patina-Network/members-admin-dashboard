@@ -19,6 +19,7 @@ pub struct MemberListQuery {
     page: u32,
     #[serde(default = "default_page_size")]
     page_size: u32,
+    /// Comma-separated roles. Returns members that have at least one of them.
     #[serde(default)]
     roles: String,
 }
@@ -227,6 +228,19 @@ mod tests {
             ("mentee", vec![members::MemberRole::Mentee]),
             ("donor", vec![members::MemberRole::Donor]),
             ("volunteer", vec![members::MemberRole::Volunteer]),
+            ("googler", vec![members::MemberRole::Googler]),
+            (
+                "recruitment_lead",
+                vec![members::MemberRole::RecruitmentLead],
+            ),
+            (
+                "mentor,googler,recruitment_lead",
+                vec![
+                    members::MemberRole::Mentor,
+                    members::MemberRole::Googler,
+                    members::MemberRole::RecruitmentLead,
+                ],
+            ),
             (
                 "donor,volunteer",
                 vec![members::MemberRole::Donor, members::MemberRole::Volunteer],

@@ -884,6 +884,10 @@ describe("edit member", () => {
     await user.type(screen.getByLabelText("Profile notes"), "Updated notes");
     expect(screen.getByRole("checkbox", { name: "Mentor" })).toBeChecked();
     await user.click(screen.getByRole("checkbox", { name: "Volunteer" }));
+    await user.click(screen.getByRole("checkbox", { name: "Googler" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Recruitment Lead" }),
+    );
 
     vi.mocked(list).mockResolvedValue(memberList([changed]));
     submitForm();
@@ -900,7 +904,7 @@ describe("edit member", () => {
           grad_date: null,
           preferred_communications: ["discord", "phone_number"],
           profile: "Updated notes",
-          roles: ["mentor", "volunteer"],
+          roles: ["mentor", "volunteer", "googler", "recruitment_lead"],
         },
       }),
     );
@@ -1728,6 +1732,67 @@ it("filters by role from the button under Add and keeps that filter in the URL",
 
   expect(await screen.findByText("anna@example.com")).toBeInTheDocument();
   expect(screen.queryByText("1 matching member")).not.toBeInTheDocument();
+});
+
+it("filters by googler and recruitment lead, alone and with other roles", async () => {
+  mockMemberPages([
+    {
+      ...member,
+      member_id: 1,
+      email: "googler@example.com",
+      roles: ["mentor", "googler"],
+    },
+    {
+      ...member,
+      member_id: 2,
+      email: "lead@example.com",
+      roles: ["recruitment_lead"],
+    },
+    {
+      ...member,
+      member_id: 3,
+      email: "donor@example.com",
+      roles: ["donor"],
+    },
+    {
+      ...member,
+      member_id: 4,
+      email: "board@example.com",
+      roles: ["board"],
+    },
+  ]);
+
+  renderPage(false, "/database?page=1");
+  const user = userEvent.setup();
+
+  expect(await screen.findByText("Mentor, Googler")).toBeInTheDocument();
+  expect(screen.getByText("Recruitment Lead")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  await user.click(screen.getByRole("checkbox", { name: "Googler" }));
+
+  expect(await screen.findByText("1 matching member")).toBeInTheDocument();
+  expect(screen.getByText("googler@example.com")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("checkbox", { name: "Recruitment Lead" }));
+
+  expect(await screen.findByText("2 matching members")).toBeInTheDocument();
+  expect(screen.getByText("lead@example.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+    "role=googler&role=recruitment_lead",
+  );
+
+  await user.click(screen.getByRole("checkbox", { name: "Donor" }));
+
+  expect(await screen.findByText("3 matching members")).toBeInTheDocument();
+  expect(screen.getByText("donor@example.com")).toBeInTheDocument();
+  expect(screen.queryByText("board@example.com")).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("checkbox", { name: "Googler" }));
+  await user.click(screen.getByRole("checkbox", { name: "Donor" }));
+
+  expect(await screen.findByText("1 matching member")).toBeInTheDocument();
+  expect(screen.getByText("lead@example.com")).toBeInTheDocument();
 });
 
 it("filters by donor and volunteer, alone and together", async () => {

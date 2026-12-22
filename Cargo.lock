@@ -1683,9 +1683,9 @@ dependencies = [
 
 [[package]]
 name = "members-grpc-service"
-version = "1.0.20-beta.gf4156425"
+version = "1.0.20-beta.gdbb06608"
 source = "sparse+https://pkg.vpn.patinanetwork.org/cargo/cargo/"
-checksum = "0066e848508b9ce5a7a868d630067330496692a540e829b5cea58ed739166ca2"
+checksum = "f221b1c9c82787cf306887c80e87b1fab5acc9ce57b073d0e48ee9023bbcdca1"
 dependencies = [
  "prost",
  "prost-types",
@@ -2201,7 +2201,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ad9c5423459fa2f729b8d9235fab810aa29628b171467744fc86d21460ad70d"
 dependencies = [
  "anyhow",
- "itertools 0.14.0",
+ "itertools 0.13.0",
  "proc-macro2",
  "quote",
  "syn 2.0.119",

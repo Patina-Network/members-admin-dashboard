@@ -29,6 +29,8 @@ pub enum MemberRole {
     Mentee,
     Donor,
     Volunteer,
+    Googler,
+    RecruitmentLead,
 }
 
 impl From<MemberRole> for i32 {
@@ -39,6 +41,8 @@ impl From<MemberRole> for i32 {
             MemberRole::Mentee => members::MemberRole::Mentee as i32,
             MemberRole::Donor => members::MemberRole::Donor as i32,
             MemberRole::Volunteer => members::MemberRole::Volunteer as i32,
+            MemberRole::Googler => members::MemberRole::Googler as i32,
+            MemberRole::RecruitmentLead => members::MemberRole::RecruitmentLead as i32,
         }
     }
 }
@@ -53,6 +57,8 @@ impl TryFrom<i32> for MemberRole {
             Ok(members::MemberRole::Mentee) => Ok(MemberRole::Mentee),
             Ok(members::MemberRole::Donor) => Ok(MemberRole::Donor),
             Ok(members::MemberRole::Volunteer) => Ok(MemberRole::Volunteer),
+            Ok(members::MemberRole::Googler) => Ok(MemberRole::Googler),
+            Ok(members::MemberRole::RecruitmentLead) => Ok(MemberRole::RecruitmentLead),
             _ => Err(()),
         }
     }
@@ -884,6 +890,11 @@ mod tests {
             (super::MemberRole::Mentee, members::MemberRole::Mentee),
             (super::MemberRole::Donor, members::MemberRole::Donor),
             (super::MemberRole::Volunteer, members::MemberRole::Volunteer),
+            (super::MemberRole::Googler, members::MemberRole::Googler),
+            (
+                super::MemberRole::RecruitmentLead,
+                members::MemberRole::RecruitmentLead,
+            ),
         ] {
             let mut input = new_member();
             input.roles = Some(vec![role]);
@@ -910,8 +921,8 @@ mod tests {
             (serde_json::json!({ "roles": null }), Some(vec![])),
             (serde_json::json!({ "roles": [] }), Some(vec![])),
             (
-                serde_json::json!({ "roles": ["mentor", "donor", "volunteer"] }),
-                Some(vec![3, 4, 5]),
+                serde_json::json!({ "roles": ["mentor", "googler", "recruitment_lead"] }),
+                Some(vec![3, 6, 7]),
             ),
         ] {
             let mut input = body;
@@ -1172,12 +1183,14 @@ mod tests {
             (Some(vec![0, 99]), None),
             (Some(vec![1]), Some(serde_json::json!(["board"]))),
             (
-                Some(vec![2, 3, 4, 5, 99]),
+                Some(vec![2, 3, 4, 5, 6, 7, 99]),
                 Some(serde_json::json!([
                     "mentee",
                     "mentor",
                     "donor",
-                    "volunteer"
+                    "volunteer",
+                    "googler",
+                    "recruitment_lead"
                 ])),
             ),
         ] {
