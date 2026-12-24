@@ -50,6 +50,11 @@ pub trait MembersGrpcClient: Clone + Send + Sync + 'static {
         request: Request<members::ListCareersRequest>,
     ) -> impl Future<Output = Result<Response<members::ListCareersResponse>, Status>> + Send;
 
+    fn list_companies(
+        &mut self,
+        request: Request<members::ListCompaniesRequest>,
+    ) -> impl Future<Output = Result<Response<members::ListCompaniesResponse>, Status>> + Send;
+
     fn list_industries(
         &mut self,
         request: Request<members::ListIndustriesRequest>,
@@ -69,6 +74,13 @@ impl MembersGrpcClient for MembersServiceClient<Channel> {
         request: Request<members::ListCareersRequest>,
     ) -> Result<Response<members::ListCareersResponse>, Status> {
         MembersServiceClient::list_careers(self, request).await
+    }
+
+    async fn list_companies(
+        &mut self,
+        request: Request<members::ListCompaniesRequest>,
+    ) -> Result<Response<members::ListCompaniesResponse>, Status> {
+        MembersServiceClient::list_companies(self, request).await
     }
 
     async fn list_industries(
@@ -258,6 +270,8 @@ pub(crate) mod fake {
         pub(crate) list_responses: Arc<Mutex<VecDeque<Outcome<members::ListMembersResponse>>>>,
         pub(crate) careers_requests: Arc<Mutex<Vec<members::ListCareersRequest>>>,
         pub(crate) careers_response: Outcome<members::ListCareersResponse>,
+        pub(crate) companies_requests: Arc<Mutex<Vec<members::ListCompaniesRequest>>>,
+        pub(crate) companies_response: Outcome<members::ListCompaniesResponse>,
         pub(crate) industries_requests: Arc<Mutex<Vec<members::ListIndustriesRequest>>>,
         pub(crate) industries_response: Outcome<members::ListIndustriesResponse>,
     }
@@ -302,6 +316,18 @@ pub(crate) mod fake {
                 .unwrap()
                 .push(request.into_inner());
             respond(self.careers_response.clone(), "list_careers").await
+        }
+
+        async fn list_companies(
+            &mut self,
+            request: Request<members::ListCompaniesRequest>,
+        ) -> Result<Response<members::ListCompaniesResponse>, Status> {
+            assert!(request.metadata().contains_key("grpc-timeout"));
+            self.companies_requests
+                .lock()
+                .unwrap()
+                .push(request.into_inner());
+            respond(self.companies_response.clone(), "list_companies").await
         }
 
         async fn list_industries(

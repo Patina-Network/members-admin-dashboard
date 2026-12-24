@@ -111,7 +111,7 @@ mod tests {
             r#"{
         "email":"person@example.com", "first_name":"First", "last_name":"Last",
         "linkedin_username":" person-linkedin ", "instagram_username":" person.instagram ",
-        "career":" Engineer ", "industry":" Technology ",
+        "career":" Engineer ", "company":" Acme ", "industry":" Technology ",
         "school":" Example University ", "grad_date":" Spring 2028 ", "profile":" Private notes "
     }"#,
         )
@@ -127,6 +127,7 @@ mod tests {
             Some("person.instagram")
         );
         assert_eq!(input.career.as_deref(), Some("Engineer"));
+        assert_eq!(input.company.as_deref(), Some("Acme"));
         assert_eq!(input.industry.as_deref(), Some("Technology"));
         assert_eq!(input.school.as_deref(), Some("Example University"));
         assert_eq!(input.grad_date.as_deref(), Some("Spring 2028"));

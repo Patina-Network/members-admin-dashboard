@@ -1683,9 +1683,9 @@ dependencies = [
 
 [[package]]
 name = "members-grpc-service"
-version = "1.0.20-beta.gdbb06608"
+version = "1.0.21-beta.g1b047d5d"
 source = "sparse+https://pkg.vpn.patinanetwork.org/cargo/cargo/"
-checksum = "f221b1c9c82787cf306887c80e87b1fab5acc9ce57b073d0e48ee9023bbcdca1"
+checksum = "efa09c57c4e17ddf6fba40e613810aafc9e7286381766aca301585885599118b"
 dependencies = [
  "prost",
  "prost-types",

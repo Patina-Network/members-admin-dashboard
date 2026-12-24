@@ -24,6 +24,7 @@ export type MemberFormValues = {
   linkedinUsername: string;
   instagramUsername: string;
   career: string;
+  company: string;
   industry: string;
   school: string;
   gradDate: string;

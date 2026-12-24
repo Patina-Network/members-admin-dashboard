@@ -223,7 +223,7 @@ mod tests {
         };
         let body = serde_json::from_value(serde_json::json!({ "mode": "upsert", "members": [
             { "email": " ", "first_name": "No", "last_name": "Email" },
-            { "email": "person@example.com", "first_name": "A", "last_name": "B", "career": "Engineer", "industry": " " },
+            { "email": "person@example.com", "first_name": "A", "last_name": "B", "career": "Engineer", "company": " ", "industry": " " },
             { "email": "person@example.com", "first_name": "First", "last_name": "Last" },
             { "email": "new@example.com", "first_name": "N", "last_name": "M" },
             { "email": "taken@example.com", "first_name": "T", "last_name": "U" }
@@ -245,6 +245,10 @@ mod tests {
         };
         let member = upsert.member.as_ref().unwrap();
         assert_eq!(member.career.as_deref(), Some("Engineer"));
+        assert_eq!(
+            member.company, None,
+            "blank fields must not clear stored values"
+        );
         assert_eq!(
             member.industry, None,
             "blank fields must not clear stored values"
