@@ -168,6 +168,8 @@ pub struct Member {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub career: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub company: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub industry: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub school: Option<String>,
@@ -194,6 +196,7 @@ impl From<members::Member> for Member {
             linkedin_username: value.linkedin_username,
             instagram_username: value.instagram_username,
             career: value.career,
+            company: value.company,
             industry: value.industry,
             school: value.school,
             grad_date: value.grad_date,
@@ -217,6 +220,7 @@ impl From<SensitiveMember> for Member {
             linkedin_username: value.linkedin_username,
             instagram_username: value.instagram_username,
             career: value.career,
+            company: value.company,
             industry: value.industry,
             school: value.school,
             grad_date: value.grad_date,
@@ -299,6 +303,7 @@ pub struct NewMember {
     pub linkedin_username: Option<String>,
     pub instagram_username: Option<String>,
     pub career: Option<String>,
+    pub company: Option<String>,
     pub industry: Option<String>,
     pub school: Option<String>,
     pub grad_date: Option<String>,
@@ -334,6 +339,7 @@ impl TryFrom<NewMember> for CreateMemberRequest {
             linkedin_username: trim_string(input.linkedin_username),
             instagram_username: trim_string(input.instagram_username),
             career: trim_string(input.career),
+            company: trim_string(input.company),
             industry: trim_string(input.industry),
             school: trim_string(input.school),
             grad_date: trim_string(input.grad_date),
@@ -467,6 +473,8 @@ pub struct MemberUpdate {
     #[serde(default, deserialize_with = "deserialize_update")]
     pub career: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_update")]
+    pub company: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_update")]
     pub industry: Option<Option<String>>,
     #[serde(default, deserialize_with = "deserialize_update")]
     pub school: Option<Option<String>>,
@@ -514,6 +522,7 @@ impl MemberUpdate {
             linkedin_username: trim_string_or_clear(self.linkedin_username),
             instagram_username: trim_string_or_clear(self.instagram_username),
             career: trim_string_or_clear(self.career),
+            company: trim_string_or_clear(self.company),
             industry: trim_string_or_clear(self.industry),
             school: trim_string_or_clear(self.school),
             grad_date: trim_string_or_clear(self.grad_date),
@@ -717,6 +726,7 @@ mod tests {
             linkedin_username: None,
             instagram_username: None,
             career: None,
+            company: None,
             industry: None,
             school: None,
             grad_date: None,
@@ -732,7 +742,7 @@ mod tests {
         let input: super::MemberUpdate = serde_json::from_value(serde_json::json!({
         "expected_updated_at": "2020-01-01T00:00:00Z", "email": "person@example.com", "first_name": "First", "last_name": "Last",
         "linkedin_username": " alex ",
-        "instagram_username": " alex.photo ", "career": " Engineer ",
+        "instagram_username": " alex.photo ", "career": " Engineer ", "company": " Acme ",
         "industry": " Technology ", "school": " Example University ", "grad_date": " Spring 2028 ",
         "profile": " Private notes ", "roles": ["board", "donor"]
     }))
@@ -744,6 +754,7 @@ mod tests {
         assert_eq!(request.linkedin_username.as_deref(), Some("alex"));
         assert_eq!(request.instagram_username.as_deref(), Some("alex.photo"));
         assert_eq!(request.career.as_deref(), Some("Engineer"));
+        assert_eq!(request.company.as_deref(), Some("Acme"));
         assert_eq!(request.industry.as_deref(), Some("Technology"));
         assert_eq!(request.school.as_deref(), Some("Example University"));
         assert_eq!(request.grad_date.as_deref(), Some("Spring 2028"));
@@ -769,6 +780,7 @@ mod tests {
             linkedin_username: Some(None),
             instagram_username: None,
             career: None,
+            company: None,
             industry: None,
             school: Some(None),
             grad_date: None,
@@ -812,6 +824,7 @@ mod tests {
                 linkedin_username: None,
                 instagram_username: None,
                 career: None,
+                company: None,
                 industry: None,
                 school: None,
                 grad_date: None,
@@ -834,6 +847,7 @@ mod tests {
             linkedin_username: None,
             instagram_username: None,
             career: None,
+            company: None,
             industry: None,
             school: None,
             grad_date: None,
@@ -866,6 +880,7 @@ mod tests {
                 linkedin_username: None,
                 instagram_username: None,
                 career: None,
+                company: None,
                 industry: None,
                 school: None,
                 grad_date: None,
@@ -973,6 +988,7 @@ mod tests {
             linkedin_username: Some(" person-linkedin ".into()),
             instagram_username: Some(" person.instagram ".into()),
             career: Some(" Engineer ".into()),
+            company: Some(" Acme ".into()),
             industry: Some(" Technology ".into()),
             school: Some(" Example University ".into()),
             grad_date: Some(" Spring 2028 ".into()),
@@ -992,6 +1008,7 @@ mod tests {
             Some("person.instagram")
         );
         assert_eq!(request.career.as_deref(), Some("Engineer"));
+        assert_eq!(request.company.as_deref(), Some("Acme"));
         assert_eq!(request.industry.as_deref(), Some("Technology"));
         assert_eq!(request.school.as_deref(), Some("Example University"));
         assert_eq!(request.grad_date.as_deref(), Some("Spring 2028"));
@@ -1005,6 +1022,7 @@ mod tests {
             linkedin_username: Some(" ".into()),
             instagram_username: Some("\t".into()),
             career: Some(" ".into()),
+            company: Some(" ".into()),
             industry: Some(" ".into()),
             school: Some(" ".into()),
             grad_date: Some(" ".into()),
@@ -1016,6 +1034,7 @@ mod tests {
         assert!(request.linkedin_username.is_none());
         assert!(request.instagram_username.is_none());
         assert!(request.career.is_none());
+        assert!(request.company.is_none());
         assert!(request.industry.is_none());
         assert!(request.school.is_none());
         assert!(request.grad_date.is_none());
@@ -1199,6 +1218,7 @@ mod tests {
                 linkedin_username: Some("alex".into()),
                 instagram_username: Some("alex.photo".into()),
                 career: Some("Engineer".into()),
+                company: Some("Acme".into()),
                 industry: Some("Technology".into()),
                 school: Some("Example University".into()),
                 grad_date: Some("Spring 2028".into()),
@@ -1214,6 +1234,7 @@ mod tests {
                 "linkedin_username",
                 "instagram_username",
                 "career",
+                "company",
                 "industry",
                 "school",
                 "grad_date",
@@ -1225,6 +1246,7 @@ mod tests {
             assert_eq!(public["linkedin_username"], "alex");
             assert_eq!(public["instagram_username"], "alex.photo");
             assert_eq!(public["career"], "Engineer");
+            assert_eq!(public["company"], "Acme");
             assert_eq!(public["industry"], "Technology");
             assert_eq!(public["school"], "Example University");
             assert_eq!(public["grad_date"], "Spring 2028");

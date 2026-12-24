@@ -18,6 +18,7 @@ const detailFields = [
   "linkedinUsername",
   "instagramUsername",
   "career",
+  "company",
   "industry",
   "secondaryEmails",
 ] as const;

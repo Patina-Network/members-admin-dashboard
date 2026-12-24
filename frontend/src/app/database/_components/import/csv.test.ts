@@ -47,6 +47,14 @@ describe("CSV import", () => {
     },
   );
 
+  it("reads the company column and leaves blank values unset", () => {
+    const rows = parseMembersCsv(
+      "email,first_name,last_name,company\na@b.com,A,B,Acme\nc@d.com,C,D,",
+    );
+
+    expect(rows.map((row) => row.member.company)).toEqual(["Acme", null]);
+  });
+
   it("preserves duplicate rows for create operations to report failures", () => {
     expect(
       parseMembersCsv("email,first_name,last_name\na@b.com,A,B\na@b.com,A,B"),

@@ -21,6 +21,7 @@ import {
   archiveMany,
   bulkImport,
   careerSuggestions,
+  companySuggestions,
   create,
   currentSession,
   details,
@@ -33,6 +34,7 @@ vi.mock("@/lib/api/generated/sdk.gen", () => ({
   archiveMany: vi.fn(),
   bulkImport: vi.fn(),
   careerSuggestions: vi.fn(),
+  companySuggestions: vi.fn(),
   create: vi.fn(),
   currentSession: vi.fn(),
   details: vi.fn(),
@@ -208,6 +210,7 @@ beforeEach(() => {
       linkedin_username: "alex",
       instagram_username: null,
       career: "Engineer",
+      company: "Acme",
       industry: "Technology",
       school: "Example University",
       grad_date: "Spring 2028",
@@ -240,6 +243,11 @@ beforeEach(() => {
   vi.mocked(careerSuggestions).mockResolvedValue({
     data: { suggestions: [] },
     request: new Request("http://localhost/api/suggestions/careers"),
+    response,
+  });
+  vi.mocked(companySuggestions).mockResolvedValue({
+    data: { suggestions: [] },
+    request: new Request("http://localhost/api/suggestions/companies"),
     response,
   });
   vi.mocked(industrySuggestions).mockResolvedValue({
@@ -300,6 +308,7 @@ describe("add member", () => {
         linkedin_username: null,
         instagram_username: null,
         career: null,
+        company: null,
         industry: null,
         school: null,
         grad_date: null,
@@ -358,6 +367,7 @@ describe("add member", () => {
       screen.getByRole("textbox", { name: "Career" }),
       " Engineer ",
     );
+    await user.type(screen.getByRole("textbox", { name: "Company" }), " Acme ");
     await user.type(
       screen.getByRole("textbox", { name: "Industry" }),
       " Technology ",
@@ -376,6 +386,7 @@ describe("add member", () => {
           linkedin_username: "alex-rivera",
           instagram_username: "alex.rivera",
           career: "Engineer",
+          company: "Acme",
           industry: "Technology",
           school: "Example University",
           grad_date: "Spring 2028",
@@ -395,7 +406,7 @@ describe("add member", () => {
     expect(screen.getByLabelText("Profile notes")).toHaveValue("");
   });
 
-  it("suggests careers and industries from the server, keeps a failed lookup usable as free text, and submits the pick", async () => {
+  it("suggests careers, companies and industries from the server, keeps a failed lookup usable as free text, and submits the pick", async () => {
     vi.mocked(create).mockResolvedValue(savedMember());
     vi.mocked(careerSuggestions).mockImplementation(async (options) => ({
       data: {
@@ -405,6 +416,13 @@ describe("add member", () => {
           : [],
       },
       request: new Request("http://localhost/api/suggestions/careers"),
+      response,
+    }));
+    vi.mocked(companySuggestions).mockImplementation(async (options) => ({
+      data: {
+        suggestions: options?.query?.query === "ac" ? ["Acme"] : [],
+      },
+      request: new Request("http://localhost/api/suggestions/companies"),
       response,
     }));
     vi.mocked(industrySuggestions).mockResolvedValue({
@@ -432,6 +450,9 @@ describe("add member", () => {
       "Software Engineer",
     );
 
+    await user.type(screen.getByRole("textbox", { name: "Company" }), "ac");
+    await user.click(await screen.findByRole("option", { name: "Acme" }));
+
     await user.type(
       screen.getByRole("textbox", { name: "Industry" }),
       "Biotech",
@@ -449,6 +470,7 @@ describe("add member", () => {
         headers: { "X-CSRF-Token": "test-csrf" },
         body: expect.objectContaining({
           career: "Software Engineer",
+          company: "Acme",
           industry: "Biotech",
         }),
       }),
@@ -815,6 +837,7 @@ describe("edit member", () => {
     );
     await user.clear(screen.getByLabelText("LinkedIn Username"));
     await user.clear(await screen.findByRole("textbox", { name: "Career" }));
+    await user.clear(screen.getByRole("textbox", { name: "Company" }));
     await user.clear(screen.getByLabelText("Profile notes"));
     await user.click(screen.getByRole("checkbox", { name: "Mentor" }));
 
@@ -825,6 +848,7 @@ describe("edit member", () => {
           body: expect.objectContaining({
             linkedin_username: null,
             career: null,
+            company: null,
             profile: null,
             roles: null,
           }),
@@ -873,6 +897,11 @@ describe("edit member", () => {
       screen.getByRole("textbox", { name: "Career" }),
       "Designer",
     );
+    expect(screen.getByRole("textbox", { name: "Company" })).toHaveValue(
+      "Acme",
+    );
+    await user.clear(screen.getByRole("textbox", { name: "Company" }));
+    await user.type(screen.getByRole("textbox", { name: "Company" }), "Globex");
     expect(screen.getByLabelText("School")).toHaveValue("Example University");
     await user.clear(screen.getByLabelText("School"));
     await user.type(screen.getByLabelText("School"), "Other University");
@@ -900,6 +929,7 @@ describe("edit member", () => {
           expected_updated_at: member.updated_at,
           first_name: "Updated",
           career: "Designer",
+          company: "Globex",
           school: "Other University",
           grad_date: null,
           preferred_communications: ["discord", "phone_number"],
@@ -1111,6 +1141,7 @@ describe("member list states", () => {
           roles: ["mentor", "donor"],
           linkedin_username: "angela",
           career: "Engineer",
+          company: "Acme",
           school: "Example University",
           grad_date: "Spring 2028",
           preferred_communications: ["email", "linked_in"],
@@ -1131,6 +1162,7 @@ describe("member list states", () => {
     expect(screen.getByText("999")).toBeInTheDocument();
     expect(screen.getByText("angela")).toBeInTheDocument();
     expect(screen.getByText("Engineer")).toBeInTheDocument();
+    expect(screen.getByText("Acme")).toBeInTheDocument();
     expect(screen.getByText("Example University")).toBeInTheDocument();
     expect(screen.getByText("Spring 2028")).toBeInTheDocument();
     expect(screen.getByText("Email, LinkedIn")).toBeInTheDocument();

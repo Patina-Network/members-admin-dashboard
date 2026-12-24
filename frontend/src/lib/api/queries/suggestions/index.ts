@@ -2,17 +2,20 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import {
   careerSuggestionsQueryKey,
+  companySuggestionsQueryKey,
   industrySuggestionsQueryKey,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import {
   careerSuggestions,
+  companySuggestions,
   industrySuggestions,
 } from "@/lib/api/generated/sdk.gen";
 
-export type SuggestionKind = "careers" | "industries";
+export type SuggestionKind = "careers" | "companies" | "industries";
 
 const sources = {
   careers: { fetch: careerSuggestions, key: careerSuggestionsQueryKey },
+  companies: { fetch: companySuggestions, key: companySuggestionsQueryKey },
   industries: { fetch: industrySuggestions, key: industrySuggestionsQueryKey },
 } as const;
 
