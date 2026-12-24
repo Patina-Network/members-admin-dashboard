@@ -57,6 +57,7 @@ mod tests {
         member.instagram_username = Some("person.photo".into());
         member.updated_at = Some("2020-01-01T00:00:00Z".parse().unwrap());
         member.career = Some("Engineer".into());
+        member.company = Some("Acme".into());
         member.industry = Some("Technology".into());
         member.school = Some("Example University".into());
         member.grad_date = Some("Spring 2028".into());
@@ -85,6 +86,7 @@ mod tests {
         assert_eq!(body["linkedin_username"], "person-linkedin");
         assert_eq!(body["instagram_username"], "person.photo");
         assert_eq!(body["career"], "Engineer");
+        assert_eq!(body["company"], "Acme");
         assert_eq!(body["industry"], "Technology");
         assert_eq!(body["school"], "Example University");
         assert_eq!(body["grad_date"], "Spring 2028");

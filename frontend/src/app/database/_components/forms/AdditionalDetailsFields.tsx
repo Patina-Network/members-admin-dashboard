@@ -40,6 +40,13 @@ export function AdditionalDetailsFields({
         />
         <SuggestionField
           form={form}
+          field="company"
+          kind="companies"
+          label="Company"
+          disabled={pending}
+        />
+        <SuggestionField
+          form={form}
           field="industry"
           kind="industries"
           label="Industry"
