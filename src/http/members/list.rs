@@ -1,11 +1,11 @@
 use axum::extract::{Query, State, rejection::QueryRejection};
-use members_grpc_service::members::{self};
+use members_grpc_service::members::admin;
 use serde::Deserialize;
 
 use super::MembersApi;
-use super::domain::{ListResponse, Member, MemberList, MemberRole};
+use super::domain::{Gender, ListResponse, Member, MemberList, MemberRole};
 use crate::{
-    grpc::{self, MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamError},
+    grpc::{self, MembersAdminGrpcClient, error::UpstreamError},
     metrics::GrpcMethod,
 };
 
@@ -22,6 +22,15 @@ pub struct MemberListQuery {
     /// Comma-separated roles. Returns members that have at least one of them.
     #[serde(default)]
     roles: String,
+    /// Earliest birth year to include (inclusive).
+    #[serde(default)]
+    min_birth_year: Option<i32>,
+    /// Latest birth year to include (inclusive).
+    #[serde(default)]
+    max_birth_year: Option<i32>,
+    /// Comma-separated genders. Returns members whose gender is one of them.
+    #[serde(default)]
+    genders: String,
 }
 
 fn default_page() -> u32 {
@@ -39,12 +48,12 @@ fn default_page_size() -> u32 {
     params(MemberListQuery),
     responses(ListResponse, UpstreamError)
 )]
-pub async fn list<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
+pub async fn list<MAGC: MembersAdminGrpcClient>(
     State(MembersApi {
-        members_grpc_client: mut client,
+        members_admin_grpc_client: mut client,
         timeout,
         ..
-    }): State<MembersApi<MGC, MAGC>>,
+    }): State<MembersApi<MAGC>>,
     query: Result<Query<MemberListQuery>, QueryRejection>,
 ) -> Result<ListResponse, UpstreamError> {
     let Query(query) = query.map_err(|_| UpstreamError::InvalidArgument)?;
@@ -69,17 +78,41 @@ pub async fn list<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
             .collect::<Result<Vec<_>, _>>()?
     };
 
+    if let (Some(min), Some(max)) = (query.min_birth_year, query.max_birth_year)
+        && min > max
+    {
+        return Err(UpstreamError::InvalidArgument);
+    }
+
+    let genders = if query.genders.is_empty() {
+        Vec::new()
+    } else {
+        query
+            .genders
+            .split(',')
+            .map(|gender| {
+                gender
+                    .parse::<Gender>()
+                    .map(i32::from)
+                    .map_err(|_| UpstreamError::InvalidArgument)
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    };
+
     let response = grpc::call(
-        GrpcMethod::ListMembers,
+        GrpcMethod::ListSensitiveMembers,
         timeout,
-        members::ListMembersRequest {
+        admin::ListSensitiveMembersRequest {
             query: query.query.trim().to_owned(),
             roles,
+            min_birth_year: query.min_birth_year,
+            max_birth_year: query.max_birth_year,
+            genders,
             page: query.page,
             page_size,
             ..Default::default()
         },
-        |request| async { client.list_members(request).await },
+        |request| async { client.list_sensitive_members(request).await },
     )
     .await?;
 
@@ -101,20 +134,20 @@ mod tests {
         http::{StatusCode, Uri},
         response::{IntoResponse, Response},
     };
-    use members_grpc_service::members::{self};
+    use members_grpc_service::members::{self, admin};
     use std::time::Duration;
 
     use crate::grpc::error::UpstreamError;
-    use crate::grpc::fake::{FakeAdmin, FakeMembers, Outcome, sent};
+    use crate::grpc::fake::{FakeAdmin, Outcome, sent};
     use crate::http::members::test_support::{
         UPSTREAM_ERRORS, api_with_timeout, json_body, sensitive_member,
     };
 
-    fn page(ids: &[i32]) -> Outcome<members::ListMembersResponse> {
-        Outcome::Reply(members::ListMembersResponse {
+    fn page(ids: &[i32]) -> Outcome<admin::ListSensitiveMembersResponse> {
+        Outcome::Reply(admin::ListSensitiveMembersResponse {
             members: ids
                 .iter()
-                .map(|&member_id| members::Member {
+                .map(|&member_id| admin::SensitiveMember {
                     member_id,
                     joined_at: sensitive_member().joined_at,
                     ..Default::default()
@@ -130,13 +163,15 @@ mod tests {
     }
 
     async fn list_reply(
-        page: Outcome<members::ListMembersResponse>,
+        page: Outcome<admin::ListSensitiveMembersResponse>,
         query: Result<Query<super::MemberListQuery>, QueryRejection>,
     ) -> Response {
         super::list(
             api_with_timeout(
-                FakeMembers::pages([page]),
-                FakeAdmin::default(),
+                FakeAdmin {
+                    list_response: page,
+                    ..Default::default()
+                },
                 Duration::from_secs(1),
             ),
             query,
@@ -176,20 +211,23 @@ mod tests {
 
     #[tokio::test]
     async fn forwards_one_search_page_without_collecting_or_filtering() {
-        let client = FakeMembers::pages([Outcome::Reply(members::ListMembersResponse {
-            members: vec![members::Member {
-                member_id: 42,
+        let client = FakeAdmin {
+            list_response: Outcome::Reply(admin::ListSensitiveMembersResponse {
+                members: vec![admin::SensitiveMember {
+                    member_id: 42,
+                    ..Default::default()
+                }],
+                total: 1000,
+                matching_total: 25,
+                pages: 3,
+                has_next_page: true,
+                page: 2,
                 ..Default::default()
-            }],
-            total: 1000,
-            matching_total: 25,
-            pages: 3,
-            has_next_page: true,
-            page: 2,
+            }),
             ..Default::default()
-        })]);
+        };
         let response = super::list(
-            api_with_timeout(client.clone(), FakeAdmin::default(), Duration::from_secs(1)),
+            api_with_timeout(client.clone(), Duration::from_secs(1)),
             Query::try_from_uri(
                 &"/api/members?query=%20alice%20&page=2&page_size=10&roles=mentor,board"
                     .parse::<Uri>()
@@ -246,10 +284,13 @@ mod tests {
                 vec![members::MemberRole::Donor, members::MemberRole::Volunteer],
             ),
         ] {
-            let client = FakeMembers::pages([page(&[42])]);
+            let client = FakeAdmin {
+                list_response: page(&[42]),
+                ..Default::default()
+            };
             let uri = format!("/api/members?roles={roles}");
             let response = super::list(
-                api_with_timeout(client.clone(), FakeAdmin::default(), Duration::from_secs(1)),
+                api_with_timeout(client.clone(), Duration::from_secs(1)),
                 Query::try_from_uri(&uri.parse::<Uri>().unwrap()),
             )
             .await
@@ -272,29 +313,28 @@ mod tests {
             "roles=unknown",
             "roles=donor,unknown",
         ] {
-            let client = FakeMembers::default();
+            let client = FakeAdmin::default();
             let result = super::list(
-                api_with_timeout(client.clone(), FakeAdmin::default(), Duration::from_secs(1)),
+                api_with_timeout(client.clone(), Duration::from_secs(1)),
                 Query::try_from_uri(&format!("/api/members?{query}").parse::<Uri>().unwrap()),
             )
             .await;
             assert!(matches!(result, Err(UpstreamError::InvalidArgument)));
             assert_eq!(
                 sent(&client.list_requests),
-                [] as [members_grpc_service::members::ListMembersRequest; 0]
+                [] as [admin::ListSensitiveMembersRequest; 0]
             );
         }
     }
 
     #[tokio::test]
     async fn paginated_search_obeys_deadline() {
-        let client = FakeMembers::pages([Outcome::Hang]);
+        let client = FakeAdmin {
+            list_response: Outcome::Hang,
+            ..Default::default()
+        };
         let result = super::list(
-            api_with_timeout(
-                client.clone(),
-                FakeAdmin::default(),
-                Duration::from_millis(1),
-            ),
+            api_with_timeout(client.clone(), Duration::from_millis(1)),
             member_list_query(""),
         )
         .await;
@@ -312,6 +352,91 @@ mod tests {
                 json_body(response).await,
                 serde_json::json!({"error":message})
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn list_returns_birth_year_and_gender_without_profile() {
+        let response = list_reply(
+            Outcome::Reply(admin::ListSensitiveMembersResponse {
+                members: vec![admin::SensitiveMember {
+                    birth_year: Some(1998),
+                    gender: Some(admin::Gender::NonBinary as i32),
+                    ..sensitive_member()
+                }],
+                ..Default::default()
+            }),
+            member_list_query(""),
+        )
+        .await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let member = &json_body(response).await["members"][0];
+        assert_eq!(member["birth_year"], 1998);
+        assert_eq!(member["gender"], "non_binary");
+        assert!(member.get("profile").is_none());
+    }
+
+    #[tokio::test]
+    async fn forwards_birth_year_and_gender_filters() {
+        use admin::Gender::{Female, Male, NonBinary, Other};
+
+        for (params, min, max, genders) in [
+            ("", None, None, vec![]),
+            ("min_birth_year=1990", Some(1990), None, vec![]),
+            ("max_birth_year=2005", None, Some(2005), vec![]),
+            (
+                "min_birth_year=2000&max_birth_year=2000&genders=male,female,non_binary,other",
+                Some(2000),
+                Some(2000),
+                vec![Male, Female, NonBinary, Other],
+            ),
+        ] {
+            let client = FakeAdmin {
+                list_response: page(&[42]),
+                ..Default::default()
+            };
+            let response = super::list(
+                api_with_timeout(client.clone(), Duration::from_secs(1)),
+                Query::try_from_uri(&format!("/api/members?{params}").parse::<Uri>().unwrap()),
+            )
+            .await
+            .into_response();
+
+            assert_eq!(response.status(), StatusCode::OK);
+
+            let requests = sent(&client.list_requests);
+            assert_eq!(requests[0].min_birth_year, min);
+            assert_eq!(requests[0].max_birth_year, max);
+            assert_eq!(
+                requests[0].genders,
+                genders.into_iter().map(|g| g as i32).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_birth_year_and_gender_filters_before_calling_upstream() {
+        for params in [
+            "genders=unknown",
+            "genders=female,unknown",
+            "genders=unspecified",
+            "min_birth_year=abc",
+            "max_birth_year=1990.5",
+            "min_birth_year=2000&max_birth_year=1990",
+        ] {
+            let client = FakeAdmin::default();
+            let result = super::list(
+                api_with_timeout(client.clone(), Duration::from_secs(1)),
+                Query::try_from_uri(&format!("/api/members?{params}").parse::<Uri>().unwrap()),
+            )
+            .await;
+
+            assert!(
+                matches!(result, Err(UpstreamError::InvalidArgument)),
+                "{params}"
+            );
+            assert!(sent(&client.list_requests).is_empty(), "{params}");
         }
     }
 }

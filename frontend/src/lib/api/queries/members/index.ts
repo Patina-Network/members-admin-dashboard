@@ -229,17 +229,29 @@ async function importMembers(body: BulkMembers) {
   return result.data;
 }
 
+type MemberListFilters = {
+  roles?: string[];
+  genders?: string[];
+  minBirthYear?: number | undefined;
+  maxBirthYear?: number | undefined;
+};
+
 export const useMembersQuery = (
   query: string,
   page = 1,
-  roles: string[] = [],
+  filters: MemberListFilters = {},
   enabled = true,
 ) => {
+  const { roles = [], genders = [], minBirthYear, maxBirthYear } = filters;
+
   const params = {
     query: query.trim(),
     page,
     page_size: membersPerPage,
     roles: [...roles].sort().join(","),
+    ...(genders.length > 0 && { genders: [...genders].sort().join(",") }),
+    ...(minBirthYear !== undefined && { min_birth_year: minBirthYear }),
+    ...(maxBirthYear !== undefined && { max_birth_year: maxBirthYear }),
   };
 
   return useQuery({
