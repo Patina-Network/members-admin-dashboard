@@ -1,6 +1,7 @@
 import type { MemberForm } from "@/app/database/_hooks/useMemberForm";
 import type {
   CommunicationMethod,
+  Gender,
   Member,
   MemberDetails,
   MemberRole,
@@ -30,6 +31,8 @@ export type MemberFormValues = {
   preferredCommunications: CommunicationMethod[];
   profile: string;
   roles: MemberRole[];
+  birthYear: string;
+  gender: Gender | null;
 };
 
 export type EditMemberModalProps = {
@@ -56,9 +59,16 @@ export type ArchiveMembersModalProps = {
   onClose: () => void;
 };
 
-export type RoleFilterProps = {
-  roles: string[];
-  onChange: (roles: string[]) => void;
+export type MemberFilters = {
+  roles: MemberRole[];
+  genders: Gender[];
+  minBirthYear: string;
+  maxBirthYear: string;
+};
+
+export type FilterMenuProps = {
+  filters: MemberFilters;
+  onChange: (filters: MemberFilters) => void;
 };
 
 export type MemberTableRowProps = {

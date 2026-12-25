@@ -1,10 +1,11 @@
-import { Checkbox, Group, SimpleGrid, TextInput } from "@mantine/core";
+import { Checkbox, Group, Select, SimpleGrid, TextInput } from "@mantine/core";
 
 import type { MemberForm } from "@/app/database/_hooks/useMemberForm";
 
 import { SecondaryEmailsField } from "@/app/database/_components/forms/SecondaryEmailsField";
 import { SuggestionField } from "@/app/database/_components/forms/SuggestionField";
 import { communicationOptions } from "@/app/database/_components/shared/communicationMethods";
+import { genderOptions } from "@/app/database/_components/shared/memberGender";
 
 const textFields = [
   ["discordId", "Discord ID"],
@@ -54,6 +55,20 @@ export function AdditionalDetailsFields({
           {...form.getInputProps("gradDate")}
           label="Grad Date"
           placeholder="e.g. Spring 2028"
+          disabled={pending}
+        />
+        <TextInput
+          {...form.getInputProps("birthYear")}
+          label="Birth Year"
+          placeholder="e.g. 2006"
+          disabled={pending}
+        />
+        <Select
+          {...form.getInputProps("gender")}
+          label="Gender"
+          data={genderOptions}
+          clearable
+          placeholder="Select gender"
           disabled={pending}
         />
         <SecondaryEmailsField form={form} pending={pending} />

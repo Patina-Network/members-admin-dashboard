@@ -2,7 +2,7 @@ use axum::extract::{Path, State};
 
 use super::domain::{DetailsResponse, MemberDetails};
 use super::{MembersApi, sensitive_member};
-use crate::grpc::{MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamError};
+use crate::grpc::{MembersAdminGrpcClient, error::UpstreamError};
 
 #[utoipa::path(
     get,
@@ -11,12 +11,12 @@ use crate::grpc::{MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamErro
     params(("member_id" = i32, Path)),
     responses(DetailsResponse, UpstreamError),
 )]
-pub async fn details<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
+pub async fn details<MAGC: MembersAdminGrpcClient>(
     State(MembersApi {
         members_admin_grpc_client: client,
         timeout,
         ..
-    }): State<MembersApi<MGC, MAGC>>,
+    }): State<MembersApi<MAGC>>,
     Path(member_id): Path<i32>,
 ) -> Result<DetailsResponse, UpstreamError> {
     if member_id <= 0 {
@@ -39,7 +39,7 @@ mod tests {
     use members_grpc_service::members::{self, admin::SensitiveMember};
     use tonic::Code;
 
-    use crate::grpc::fake::{FakeAdmin, FakeMembers, Outcome, sent};
+    use crate::grpc::fake::{FakeAdmin, Outcome, sent};
     use crate::http::members::test_support::{
         api, api_with_timeout, found, json_body, sensitive_member,
     };
@@ -136,7 +136,6 @@ mod tests {
 
         let response = super::details(
             api_with_timeout(
-                FakeMembers::default(),
                 FakeAdmin {
                     get_response: Outcome::Hang,
                     ..Default::default()

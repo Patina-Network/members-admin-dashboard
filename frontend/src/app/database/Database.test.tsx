@@ -307,6 +307,8 @@ describe("add member", () => {
         profile: null,
         roles: null,
         secondary_emails: [],
+        birth_year: null,
+        gender: null,
       },
     });
     await waitFor(() =>
@@ -364,6 +366,9 @@ describe("add member", () => {
     );
     await user.type(screen.getByLabelText("School"), " Example University ");
     await user.type(screen.getByLabelText("Grad Date"), " Spring 2028 ");
+    await user.type(screen.getByLabelText("Birth Year"), "2006");
+    await user.click(screen.getByRole("textbox", { name: "Gender" }));
+    await user.click(await screen.findByRole("option", { name: "Female" }));
     await user.click(screen.getByRole("checkbox", { name: "Discord" }));
     await user.click(screen.getByRole("checkbox", { name: "LinkedIn" }));
     await user.type(screen.getByLabelText("Profile notes"), " Private notes ");
@@ -382,6 +387,8 @@ describe("add member", () => {
           preferred_communications: ["discord", "linked_in"],
           profile: "Private notes",
           roles: ["mentor", "donor"],
+          birth_year: 2006,
+          gender: "female",
         }),
       }),
     );

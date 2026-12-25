@@ -12,7 +12,7 @@ use members_grpc_service::members::admin::{
 use super::MembersApi;
 use super::domain::{ArchiveFailure, ArchiveMembers, ArchiveResults};
 use crate::{
-    grpc::{self, MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamError},
+    grpc::{self, MembersAdminGrpcClient, error::UpstreamError},
     metrics::GrpcMethod,
 };
 
@@ -23,12 +23,12 @@ use crate::{
     request_body = ArchiveMembers,
     responses((status = 200, body = ArchiveResults), UpstreamError),
 )]
-pub async fn archive_many<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
+pub async fn archive_many<MAGC: MembersAdminGrpcClient>(
     State(MembersApi {
         members_admin_grpc_client: mut client,
         members_admin_grpc_bulk_import_timeout,
         ..
-    }): State<MembersApi<MGC, MAGC>>,
+    }): State<MembersApi<MAGC>>,
     body: Result<Json<ArchiveMembers>, JsonRejection>,
 ) -> Result<Json<ArchiveResults>, UpstreamError> {
     let Json(ArchiveMembers { mut member_ids }) =

@@ -21,13 +21,13 @@ const LATENCY_BUCKETS: &[f64] = &[
 /// Outbound gRPC method, used as the `method` label.
 #[derive(Clone, Copy, AsRefStr)]
 pub enum GrpcMethod {
-    ListMembers,
     ListCareers,
     ListIndustries,
     GetSensitiveMember,
     CreateMember,
     UpdateMember,
     BulkMemberOperations,
+    ListSensitiveMembers,
 }
 
 /// Result of an Azure login attempt, used as the `outcome` label.

@@ -147,4 +147,25 @@ describe("CSV regression cases", () => {
       ).length,
     ).toBeLessThanOrEqual(maxBulkRequestBytes);
   });
+
+  it("parses birth year and gender", () => {
+    const header = "email,first_name,last_name,birth_year,gender";
+
+    const [filled, blank] = parseMembersCsv(
+      `${header}\na@b.com,A,B,1998,non_binary\nc@d.com,C,D,,`,
+    );
+
+    expect(filled?.member).toMatchObject({
+      birth_year: 1998,
+      gender: "non_binary",
+    });
+    expect(blank?.member).toMatchObject({ birth_year: null, gender: null });
+
+    expect(() => parseMembersCsv(`${header}\na@b.com,A,B,1800,`)).toThrow(
+      "birth_year",
+    );
+    expect(() => parseMembersCsv(`${header}\na@b.com,A,B,,unknown`)).toThrow(
+      "gender must be one of",
+    );
+  });
 });

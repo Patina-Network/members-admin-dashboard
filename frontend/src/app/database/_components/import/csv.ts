@@ -2,6 +2,10 @@ import type { CsvMemberRow } from "@/app/database/_components/shared/types";
 import type { BulkMembers, NewMember } from "@/lib/api/types";
 
 import {
+  genderOptions,
+  isGender,
+} from "@/app/database/_components/shared/memberGender";
+import {
   isMemberRole,
   roleOptions,
 } from "@/app/database/_components/shared/memberRoles";
@@ -9,6 +13,7 @@ import {
   validateDiscordId,
   validateEmail,
   validateSocialUsername,
+  validateBirthYear,
 } from "@/app/database/_components/shared/memberValidation";
 
 export const maxCsvBytes = 1024 * 1024;
@@ -31,6 +36,8 @@ export const columns = [
   "profile",
   "roles",
   "secondary_emails",
+  "birth_year",
+  "gender",
 ] as const;
 
 export const requiredColumns = columns.slice(0, 3);
@@ -236,6 +243,15 @@ const rowChecks: RowCheck[] = [
         `secondary_emails: "${invalid}" is not a valid email`
       );
   },
+  (member) => {
+    const error = validateBirthYear(member.birth_year ?? "");
+
+    return error === null ? null : `birth_year: ${error}`;
+  },
+  (member) =>
+    isFilled(member.gender) && !isGender(member.gender) ?
+      `gender must be one of ${genderOptions.map(({ value }) => value).join(", ")}.`
+    : null,
 ];
 
 function toNewMember(raw: RawMember): NewMember {
@@ -256,6 +272,10 @@ function toNewMember(raw: RawMember): NewMember {
 
     member["secondary_emails"] =
       secondaryEmails.length > 0 ? secondaryEmails : null;
+  }
+
+  if (isFilled(raw.birth_year)) {
+    member["birth_year"] = Number(raw.birth_year);
   }
 
   return member as NewMember;

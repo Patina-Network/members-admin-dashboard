@@ -10,7 +10,7 @@ function cellText(value: NewMember[keyof NewMember]) {
     return value.join(", ");
   }
 
-  return value ?? null;
+  return value?.toString() ?? null;
 }
 
 export function BulkPreviewTable({ bulk }: { bulk: BulkImport }) {

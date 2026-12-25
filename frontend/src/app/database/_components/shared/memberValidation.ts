@@ -53,6 +53,24 @@ export function validateSecondaryEmails(
   return null;
 }
 
+export function validateBirthYear(value: string) {
+  if (value.trim() === "") {
+    return null;
+  }
+
+  const year = Number(value);
+
+  if (
+    !Number.isInteger(year) ||
+    year < 1900 ||
+    year > new Date().getFullYear()
+  ) {
+    return "Enter a valid year";
+  }
+
+  return null;
+}
+
 export function validateJoinedAtInput(value: string) {
   if (value === "") {
     return null;

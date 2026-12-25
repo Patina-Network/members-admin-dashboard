@@ -27,8 +27,8 @@ export function DatabasePage() {
       <DatabaseHeader
         table={table}
         onAdd={openAdd}
-        onFiltersChange={(roles) => {
-          table.setRoles(roles);
+        onFiltersChange={(filters) => {
+          table.setFilters(filters);
           actions.collapse();
         }}
       />

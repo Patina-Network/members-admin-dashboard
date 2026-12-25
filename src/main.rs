@@ -61,7 +61,6 @@ async fn main() -> anyhow::Result<()> {
         state,
         auth,
         MembersApi::new(
-            members_grpc_client.clone(),
             members_admin_grpc_client,
             timeout,
             config.memberd_admin_service_grpc_bulk_import_timeout,
