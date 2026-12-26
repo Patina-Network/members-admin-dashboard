@@ -12,6 +12,11 @@ import {
 } from "@/app/database/_components/shared/memberRoles";
 
 export function FilterMenu({ filters, onChange }: FilterMenuProps) {
+  const reversed =
+    filters.minBirthYear.length === 4 &&
+    filters.maxBirthYear.length === 4 &&
+    Number(filters.minBirthYear) > Number(filters.maxBirthYear);
+
   return (
     <Popover position="bottom-end" shadow="md">
       <Popover.Target>
@@ -57,6 +62,7 @@ export function FilterMenu({ filters, onChange }: FilterMenuProps) {
           />
           <TextInput
             label="Born to"
+            error={reversed && "Must not be before Born from"}
             inputMode="numeric"
             value={filters.maxBirthYear}
             onChange={(event) => {
