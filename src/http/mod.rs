@@ -39,7 +39,7 @@ pub struct ErrorBody {
 pub fn app<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
     state: AppState,
     auth: AuthApi,
-    members: MembersApi<MGC, MAGC>,
+    members: MembersApi<MAGC>,
     suggestions: SuggestionsApi<MGC>,
 ) -> Router {
     let api = Router::new()

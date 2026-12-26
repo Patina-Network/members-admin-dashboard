@@ -1,6 +1,9 @@
 import { useDebouncedValue } from "@mantine/hooks";
 import { useSearchParams } from "react-router-dom";
 
+import type { MemberFilters } from "@/app/database/_components/shared/types";
+
+import { isGender } from "@/app/database/_components/shared/memberGender";
 import { isMemberRole } from "@/app/database/_components/shared/memberRoles";
 import { useMembersQuery } from "@/lib/api/queries/members";
 import { useCanonicalSearchParam } from "@/lib/hooks/useCanonicalSearchParam";
@@ -11,6 +14,27 @@ function parsePage(raw: string | null) {
   const page = Number(raw ?? 1);
 
   return Number.isSafeInteger(page) && page > 0 && page <= maxPage ? page : 1;
+}
+
+function parseYear(raw: string) {
+  const year = Number(raw);
+
+  return Number.isInteger(year) && year >= 1900 && year <= 2100 ?
+      year
+    : undefined;
+}
+
+function birthYearRange(filters: MemberFilters) {
+  return {
+    minBirthYear: parseYear(filters.minBirthYear),
+    maxBirthYear: parseYear(filters.maxBirthYear),
+  };
+}
+
+function clearFilters(params: URLSearchParams) {
+  for (const key of ["role", "gender", "minBirthYear", "maxBirthYear"]) {
+    params.delete(key);
+  }
 }
 
 function useMemberSearchParams() {
@@ -31,7 +55,12 @@ function useMemberSearchParams() {
 
   return {
     search: searchParams.get("search") ?? "",
-    roles: searchParams.getAll("role").filter(isMemberRole),
+    filters: {
+      roles: searchParams.getAll("role").filter(isMemberRole),
+      genders: searchParams.getAll("gender").filter(isGender),
+      minBirthYear: searchParams.get("minBirthYear") ?? "",
+      maxBirthYear: searchParams.get("maxBirthYear") ?? "",
+    },
     page: parsePage(searchParams.get("page")),
     setSearch: (value: string) => {
       update((next) => {
@@ -44,12 +73,24 @@ function useMemberSearchParams() {
         next.set("page", "1");
       });
     },
-    setRoles: (value: string[]) => {
+    setFilters: (filters: MemberFilters) => {
       update((next) => {
-        next.delete("role");
+        clearFilters(next);
 
-        for (const role of value.filter(isMemberRole)) {
+        for (const role of filters.roles) {
           next.append("role", role);
+        }
+
+        for (const gender of filters.genders) {
+          next.append("gender", gender);
+        }
+
+        if (filters.minBirthYear !== "") {
+          next.set("minBirthYear", filters.minBirthYear);
+        }
+
+        if (filters.maxBirthYear !== "") {
+          next.set("maxBirthYear", filters.maxBirthYear);
         }
 
         next.set("page", "1");
@@ -63,7 +104,7 @@ function useMemberSearchParams() {
     showCreatedMember: () => {
       update((next) => {
         next.delete("search");
-        next.delete("role");
+        clearFilters(next);
         next.set("page", "1");
       });
     },
@@ -71,10 +112,17 @@ function useMemberSearchParams() {
 }
 
 export function useMemberTable() {
-  const { search, roles, page, ...setters } = useMemberSearchParams();
+  const { search, filters, page, ...setters } = useMemberSearchParams();
   const [debouncedSearch] = useDebouncedValue(search, 250);
   const searching = search !== debouncedSearch;
-  const members = useMembersQuery(debouncedSearch, page, roles, !searching);
+  const birthYears = birthYearRange(filters);
+
+  const members = useMembersQuery(
+    debouncedSearch,
+    page,
+    { roles: filters.roles, genders: filters.genders, ...birthYears },
+    !searching,
+  );
   const loading = members.isPending || searching;
   const pageCount = Math.max(1, members.data?.pages ?? 0);
   const currentPage = Math.min(members.data?.page ?? page, pageCount);
@@ -89,7 +137,11 @@ export function useMemberTable() {
     ...setters,
     members,
     search,
-    roles,
+    filters,
+    hasFilters:
+      filters.roles.length > 0 ||
+      filters.genders.length > 0 ||
+      Object.values(birthYears).some((year) => year !== undefined),
     currentPage,
     pageCount,
     visibleMembers: loading ? [] : (members.data?.members ?? []),

@@ -322,7 +322,7 @@ mod tests {
 
         async fn list_sensitive_members(
             &self,
-            _: Request<members::ListMembersRequest>,
+            _: Request<admin::ListSensitiveMembersRequest>,
         ) -> Result<Response<admin::ListSensitiveMembersResponse>, Status> {
             unimplemented!()
         }

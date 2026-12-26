@@ -9,7 +9,7 @@ use members_grpc_service::members::admin::{BulkMemberOperationsRequest, CreateMe
 use super::MembersApi;
 use super::domain::{BulkMembers, BulkOutcome, BulkResult, BulkResults};
 use crate::{
-    grpc::{self, MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamError},
+    grpc::{self, MembersAdminGrpcClient, error::UpstreamError},
     metrics::GrpcMethod,
 };
 
@@ -20,12 +20,12 @@ use crate::{
     request_body = BulkMembers,
     responses((status = 200, body = BulkResults), UpstreamError),
 )]
-pub async fn bulk_import<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
+pub async fn bulk_import<MAGC: MembersAdminGrpcClient>(
     State(MembersApi {
         members_admin_grpc_client: mut client,
         members_admin_grpc_bulk_import_timeout,
         ..
-    }): State<MembersApi<MGC, MAGC>>,
+    }): State<MembersApi<MAGC>>,
     body: Result<Json<BulkMembers>, JsonRejection>,
 ) -> Result<Json<BulkResults>, UpstreamError> {
     let Json(BulkMembers { members, mode }) = body.map_err(|_| UpstreamError::InvalidArgument)?;
@@ -99,7 +99,7 @@ mod tests {
 
     use crate::http::members::MembersApi;
 
-    use crate::grpc::fake::{FakeAdmin, FakeMembers, Outcome, sent};
+    use crate::grpc::fake::{FakeAdmin, Outcome, sent};
     use crate::http::members::test_support::{api, json_body, sensitive_member};
 
     fn bulk_outcome() -> Outcome<BulkMemberOperationsResponse> {
@@ -290,7 +290,6 @@ mod tests {
 
         let admin = FakeAdmin::default();
         let router = MembersApi::new(
-            FakeMembers::default(),
             admin.clone(),
             Duration::from_secs(1),
             Duration::from_secs(15),
@@ -326,7 +325,6 @@ mod tests {
         const LIMIT: usize = 2 * 1024 * 1024;
 
         let router = MembersApi::new(
-            FakeMembers::default(),
             FakeAdmin {
                 bulk_response: bulk_outcome(),
                 ..Default::default()

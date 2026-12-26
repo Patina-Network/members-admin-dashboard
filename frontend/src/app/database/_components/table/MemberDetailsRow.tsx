@@ -4,6 +4,7 @@ import type { Member } from "@/lib/api/types";
 
 import { communicationLabels } from "@/app/database/_components/shared/communicationMethods";
 import { display } from "@/app/database/_components/shared/display";
+import { genderLabels } from "@/app/database/_components/shared/memberGender";
 import { useMemberDetailsQuery } from "@/lib/api/queries/members";
 
 function detailFields(member: Member): [string, string][] {
@@ -32,6 +33,8 @@ function detailFields(member: Member): [string, string][] {
       ),
     ],
     ["Secondary Emails", display(member.secondary_emails?.join(", "))],
+    ["Birth Year", display(member.birth_year?.toString())],
+    ["Gender", display(member.gender ? genderLabels[member.gender] : null)],
   ];
 }
 

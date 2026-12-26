@@ -1,4 +1,4 @@
-use crate::grpc::fake::{FakeAdmin, FakeMembers, Outcome};
+use crate::grpc::fake::{FakeAdmin, Outcome};
 use crate::http::members::MembersApi;
 use axum::{extract::State, http::StatusCode, response::Response};
 use http_body_util::BodyExt;
@@ -8,19 +8,14 @@ use members_grpc_service::members::admin::{
 use std::time::Duration;
 use tonic::Code;
 
-pub(super) type Api = State<MembersApi<FakeMembers, FakeAdmin>>;
+pub(super) type Api = State<MembersApi<FakeAdmin>>;
 
-pub(super) fn api_with_timeout(members: FakeMembers, admin: FakeAdmin, timeout: Duration) -> Api {
-    State(MembersApi::new(
-        members,
-        admin,
-        timeout,
-        Duration::from_secs(15),
-    ))
+pub(super) fn api_with_timeout(admin: FakeAdmin, timeout: Duration) -> Api {
+    State(MembersApi::new(admin, timeout, Duration::from_secs(15)))
 }
 
 pub(super) fn api(admin: FakeAdmin) -> Api {
-    api_with_timeout(FakeMembers::default(), admin, Duration::from_secs(1))
+    api_with_timeout(admin, Duration::from_secs(1))
 }
 
 pub(super) fn sensitive_member() -> SensitiveMember {

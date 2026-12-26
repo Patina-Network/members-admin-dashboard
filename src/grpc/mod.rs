@@ -40,11 +40,6 @@ where
 }
 
 pub trait MembersGrpcClient: Clone + Send + Sync + 'static {
-    fn list_members(
-        &mut self,
-        request: Request<members::ListMembersRequest>,
-    ) -> impl Future<Output = Result<Response<members::ListMembersResponse>, Status>> + Send;
-
     fn list_careers(
         &mut self,
         request: Request<members::ListCareersRequest>,
@@ -57,13 +52,6 @@ pub trait MembersGrpcClient: Clone + Send + Sync + 'static {
 }
 
 impl MembersGrpcClient for MembersServiceClient<Channel> {
-    async fn list_members(
-        &mut self,
-        request: Request<members::ListMembersRequest>,
-    ) -> Result<Response<members::ListMembersResponse>, Status> {
-        MembersServiceClient::list_members(self, request).await
-    }
-
     async fn list_careers(
         &mut self,
         request: Request<members::ListCareersRequest>,
@@ -84,6 +72,11 @@ pub trait MembersAdminGrpcClient: Clone + Send + Sync + 'static {
         &mut self,
         request: Request<members::GetMemberRequest>,
     ) -> impl Future<Output = Result<Response<admin::GetSensitiveMemberResponse>, Status>> + Send;
+
+    fn list_sensitive_members(
+        &mut self,
+        request: Request<admin::ListSensitiveMembersRequest>,
+    ) -> impl Future<Output = Result<Response<admin::ListSensitiveMembersResponse>, Status>> + Send;
 
     fn create_member(
         &mut self,
@@ -107,6 +100,13 @@ impl MembersAdminGrpcClient for MembersAdminServiceClient<Channel> {
         request: Request<members::GetMemberRequest>,
     ) -> Result<Response<admin::GetSensitiveMemberResponse>, Status> {
         MembersAdminServiceClient::get_sensitive_member(self, request).await
+    }
+
+    async fn list_sensitive_members(
+        &mut self,
+        request: Request<admin::ListSensitiveMembersRequest>,
+    ) -> Result<Response<admin::ListSensitiveMembersResponse>, Status> {
+        MembersAdminServiceClient::list_sensitive_members(self, request).await
     }
 
     async fn create_member(
@@ -133,17 +133,14 @@ impl MembersAdminGrpcClient for MembersAdminServiceClient<Channel> {
 
 #[cfg(test)]
 pub(crate) mod fake {
-    use std::{
-        collections::VecDeque,
-        sync::{Arc, Mutex},
-    };
+    use std::sync::{Arc, Mutex};
 
     use members_grpc_service::members::{
         self,
         admin::{
             BulkMemberOperationsRequest, BulkMemberOperationsResponse, CreateMemberRequest,
-            CreateMemberResponse, GetSensitiveMemberResponse, UpdateMemberRequest,
-            UpdateMemberResponse,
+            CreateMemberResponse, GetSensitiveMemberResponse, ListSensitiveMembersRequest,
+            ListSensitiveMembersResponse, UpdateMemberRequest, UpdateMemberResponse,
         },
     };
     use tonic::{Code, Request, Response, Status};
@@ -197,6 +194,8 @@ pub(crate) mod fake {
     pub(crate) struct FakeAdmin {
         pub(crate) get_requests: Arc<Mutex<Vec<members::GetMemberRequest>>>,
         pub(crate) get_response: Outcome<GetSensitiveMemberResponse>,
+        pub(crate) list_requests: Arc<Mutex<Vec<ListSensitiveMembersRequest>>>,
+        pub(crate) list_response: Outcome<ListSensitiveMembersResponse>,
         pub(crate) create_requests: Arc<Mutex<Vec<CreateMemberRequest>>>,
         pub(crate) create_response: Outcome<CreateMemberResponse>,
         pub(crate) update_requests: Arc<Mutex<Vec<UpdateMemberRequest>>>,
@@ -213,6 +212,18 @@ pub(crate) mod fake {
             assert_deadline(&request);
             self.get_requests.lock().unwrap().push(request.into_inner());
             respond(self.get_response.clone(), "get_sensitive_member").await
+        }
+
+        async fn list_sensitive_members(
+            &mut self,
+            request: Request<members::admin::ListSensitiveMembersRequest>,
+        ) -> Result<Response<members::admin::ListSensitiveMembersResponse>, Status> {
+            assert_deadline(&request);
+            self.list_requests
+                .lock()
+                .unwrap()
+                .push(request.into_inner());
+            respond(self.list_response.clone(), "list_sensitive_members").await
         }
 
         async fn create_member(
@@ -254,44 +265,13 @@ pub(crate) mod fake {
 
     #[derive(Clone, Default)]
     pub(crate) struct FakeMembers {
-        pub(crate) list_requests: Arc<Mutex<Vec<members::ListMembersRequest>>>,
-        pub(crate) list_responses: Arc<Mutex<VecDeque<Outcome<members::ListMembersResponse>>>>,
         pub(crate) careers_requests: Arc<Mutex<Vec<members::ListCareersRequest>>>,
         pub(crate) careers_response: Outcome<members::ListCareersResponse>,
         pub(crate) industries_requests: Arc<Mutex<Vec<members::ListIndustriesRequest>>>,
         pub(crate) industries_response: Outcome<members::ListIndustriesResponse>,
     }
 
-    impl FakeMembers {
-        pub(crate) fn pages(
-            pages: impl IntoIterator<Item = Outcome<members::ListMembersResponse>>,
-        ) -> Self {
-            Self {
-                list_responses: Arc::new(Mutex::new(pages.into_iter().collect())),
-                ..Default::default()
-            }
-        }
-    }
-
     impl MembersGrpcClient for FakeMembers {
-        async fn list_members(
-            &mut self,
-            request: Request<members::ListMembersRequest>,
-        ) -> Result<Response<members::ListMembersResponse>, Status> {
-            assert_deadline(&request);
-            self.list_requests
-                .lock()
-                .unwrap()
-                .push(request.into_inner());
-            let page = self
-                .list_responses
-                .lock()
-                .unwrap()
-                .pop_front()
-                .unwrap_or_default();
-            respond(page, "list_members").await
-        }
-
         async fn list_careers(
             &mut self,
             request: Request<members::ListCareersRequest>,

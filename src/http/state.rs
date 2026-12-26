@@ -60,7 +60,6 @@ pub(crate) fn test_app() -> axum::Router {
         test_state(),
         test_auth(),
         MembersApi::new(
-            FakeMembers::default(),
             FakeAdmin::default(),
             timeout,
             std::time::Duration::from_secs(15),
