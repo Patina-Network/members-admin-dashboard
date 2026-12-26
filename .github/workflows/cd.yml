@@ -23,9 +23,9 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-26.04
+            runner: ${{ vars.UBUNTU_RUNNER }}
           - arch: arm64
-            runner: ubuntu-26.04-arm
+            runner: ${{ vars.UBUNTU_ARM_RUNNER }}
 
     steps:
       - name: Checkout Repository
@@ -53,7 +53,7 @@ jobs:
 
   deployProduction:
     name: Deploy to production
-    runs-on: ubuntu-26.04
+    runs-on: ${{ vars.UBUNTU_RUNNER }}
     needs: [promoteImage]
 
     concurrency:
