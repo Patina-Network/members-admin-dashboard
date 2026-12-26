@@ -60,11 +60,7 @@ export function validateBirthYear(value: string) {
 
   const year = Number(value);
 
-  if (
-    !Number.isInteger(year) ||
-    year < 1900 ||
-    year > new Date().getFullYear()
-  ) {
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
     return "Enter a valid year";
   }
 

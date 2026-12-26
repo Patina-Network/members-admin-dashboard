@@ -25,15 +25,10 @@ function parseYear(raw: string) {
 }
 
 function birthYearRange(filters: MemberFilters) {
-  const minBirthYear = parseYear(filters.minBirthYear);
-  const maxBirthYear = parseYear(filters.maxBirthYear);
-
-  const reversed =
-    minBirthYear !== undefined &&
-    maxBirthYear !== undefined &&
-    minBirthYear > maxBirthYear;
-
-  return reversed ? {} : { minBirthYear, maxBirthYear };
+  return {
+    minBirthYear: parseYear(filters.minBirthYear),
+    maxBirthYear: parseYear(filters.maxBirthYear),
+  };
 }
 
 function clearFilters(params: URLSearchParams) {
