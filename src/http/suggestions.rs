@@ -6,7 +6,9 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use members_grpc_service::members::{ListCareersRequest, ListIndustriesRequest};
+use members_grpc_service::members::{
+    ListCareersRequest, ListCompaniesRequest, ListIndustriesRequest,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -75,6 +77,7 @@ impl<MGC: MembersGrpcClient> SuggestionsApi<MGC> {
     pub fn router<S: Clone + Send + Sync + 'static>(self) -> Router<S> {
         Router::new()
             .route("/suggestions/careers", get(career_suggestions::<MGC>))
+            .route("/suggestions/companies", get(company_suggestions::<MGC>))
             .route("/suggestions/industries", get(industry_suggestions::<MGC>))
             .with_state(self)
     }
@@ -108,6 +111,36 @@ pub async fn career_suggestions<MGC: MembersGrpcClient>(
     .await?;
 
     Ok(SuggestionsResponse::Success(response.careers.into()))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/suggestions/companies",
+    params(SuggestionQuery),
+    responses(SuggestionsResponse, UpstreamError)
+)]
+pub async fn company_suggestions<MGC: MembersGrpcClient>(
+    State(SuggestionsApi {
+        members_grpc_client: mut client,
+        timeout,
+    }): State<SuggestionsApi<MGC>>,
+    query: Result<Query<SuggestionQuery>, QueryRejection>,
+) -> Result<SuggestionsResponse, UpstreamError> {
+    let Query(SuggestionQuery { query, limit }) =
+        query.map_err(|_| UpstreamError::InvalidArgument)?;
+
+    let response = grpc::call(
+        GrpcMethod::ListCompanies,
+        timeout,
+        ListCompaniesRequest {
+            query,
+            limit: limit.unwrap_or_default(),
+        },
+        |request| async move { client.list_companies(request).await },
+    )
+    .await?;
+
+    Ok(SuggestionsResponse::Success(response.companies.into()))
 }
 
 #[utoipa::path(
@@ -150,10 +183,12 @@ mod tests {
         response::{IntoResponse, Response},
     };
     use http_body_util::BodyExt;
-    use members_grpc_service::members::{ListCareersResponse, ListIndustriesResponse};
+    use members_grpc_service::members::{
+        ListCareersResponse, ListCompaniesResponse, ListIndustriesResponse,
+    };
     use tonic::Code;
 
-    use super::{SuggestionsApi, career_suggestions, industry_suggestions};
+    use super::{SuggestionsApi, career_suggestions, company_suggestions, industry_suggestions};
     use crate::grpc::fake::{FakeMembers, Outcome, sent};
 
     fn suggestions_api(client: FakeMembers) -> State<SuggestionsApi<FakeMembers>> {
@@ -204,6 +239,33 @@ mod tests {
             (
                 StatusCode::OK,
                 serde_json::json!({"suggestions": ["Engineer", "Designer"]})
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn companies_forwards_query_and_drops_empty_and_duplicate_values() {
+        let members = FakeMembers {
+            companies_response: Outcome::Reply(ListCompaniesResponse {
+                companies: vec!["Acme".into(), String::new(), "Acme".into(), "Globex".into()],
+            }),
+            ..Default::default()
+        };
+
+        let response = company_suggestions(
+            suggestions_api(members.clone()),
+            parse_query("/?query=ac&limit=5"),
+        )
+        .await
+        .into_response();
+
+        let sent = sent(&members.companies_requests);
+        assert_eq!((sent[0].query.as_str(), sent[0].limit), ("ac", 5));
+        assert_eq!(
+            status_and_body(response).await,
+            (
+                StatusCode::OK,
+                serde_json::json!({"suggestions": ["Acme", "Globex"]})
             )
         );
     }

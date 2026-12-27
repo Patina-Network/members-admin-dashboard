@@ -11,7 +11,7 @@ import { useOptionalSuggestionsQuery } from "@/lib/api/queries/suggestions";
 
 type SuggestionFieldProps = {
   form: MemberFieldsProps["form"];
-  field: "career" | "industry";
+  field: "career" | "company" | "industry";
   kind: SuggestionKind;
   label: string;
   disabled: boolean;

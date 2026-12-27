@@ -20,6 +20,7 @@ function detailFields(member: Member): [string, string][] {
     ["LinkedIn", display(member.linkedin_username)],
     ["Instagram", display(member.instagram_username)],
     ["Career", display(member.career)],
+    ["Company", display(member.company)],
     ["Industry", display(member.industry)],
     ["School", display(member.school)],
     ["Grad date", display(member.grad_date)],

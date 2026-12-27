@@ -23,6 +23,7 @@ const LATENCY_BUCKETS: &[f64] = &[
 pub enum GrpcMethod {
     ListMembers,
     ListCareers,
+    ListCompanies,
     ListIndustries,
     GetSensitiveMember,
     CreateMember,

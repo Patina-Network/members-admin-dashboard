@@ -25,6 +25,7 @@ export const columns = [
   "linkedin_username",
   "instagram_username",
   "career",
+  "company",
   "industry",
   "school",
   "grad_date",
