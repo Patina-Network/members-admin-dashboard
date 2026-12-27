@@ -14,6 +14,18 @@ const textFields = [
   ["instagramUsername", "Instagram Username"],
 ] as const;
 
+const suggestionFields = [
+  ["career", "careers", "Career"],
+  ["company", "companies", "Company"],
+  ["industry", "industries", "Industry"],
+] as const;
+
+const detailFields = [
+  ["school", "School", "e.g. Hunter College"],
+  ["gradDate", "Grad Date", "e.g. Spring 2028"],
+  ["birthYear", "Birth Year", "e.g. 2006"],
+] as const;
+
 export function AdditionalDetailsFields({
   form,
   pending,
@@ -32,44 +44,25 @@ export function AdditionalDetailsFields({
             disabled={pending}
           />
         ))}
-        <SuggestionField
-          form={form}
-          field="career"
-          kind="careers"
-          label="Career"
-          disabled={pending}
-        />
-        <SuggestionField
-          form={form}
-          field="company"
-          kind="companies"
-          label="Company"
-          disabled={pending}
-        />
-        <SuggestionField
-          form={form}
-          field="industry"
-          kind="industries"
-          label="Industry"
-          disabled={pending}
-        />
-        <TextInput
-          {...form.getInputProps("school")}
-          label="School"
-          disabled={pending}
-        />
-        <TextInput
-          {...form.getInputProps("gradDate")}
-          label="Grad Date"
-          placeholder="e.g. Spring 2028"
-          disabled={pending}
-        />
-        <TextInput
-          {...form.getInputProps("birthYear")}
-          label="Birth Year"
-          placeholder="e.g. 2006"
-          disabled={pending}
-        />
+        {suggestionFields.map(([field, kind, label]) => (
+          <SuggestionField
+            key={field}
+            form={form}
+            field={field}
+            kind={kind}
+            label={label}
+            disabled={pending}
+          />
+        ))}
+        {detailFields.map(([field, label, placeholder]) => (
+          <TextInput
+            key={field}
+            {...form.getInputProps(field)}
+            label={label}
+            placeholder={placeholder}
+            disabled={pending}
+          />
+        ))}
         <Select
           {...form.getInputProps("gender")}
           label="Gender"
