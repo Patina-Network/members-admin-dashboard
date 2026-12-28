@@ -372,31 +372,27 @@ describe("add member", () => {
     expect(screen.getByLabelText("Discord ID")).toHaveValue("123");
 
     await user.clear(screen.getByLabelText("Discord ID"));
-    await user.type(
-      screen.getByLabelText("LinkedIn Username"),
-      " alex-rivera ",
-    );
-    await user.type(
-      screen.getByLabelText("Instagram Username"),
-      " alex.rivera ",
-    );
-    await user.type(
-      screen.getByRole("textbox", { name: "Career" }),
-      " Engineer ",
-    );
-    await user.type(screen.getByRole("textbox", { name: "Company" }), " Acme ");
-    await user.type(
-      screen.getByRole("textbox", { name: "Industry" }),
-      " Technology ",
-    );
-    await user.type(screen.getByLabelText("School"), " Example University ");
-    await user.type(screen.getByLabelText("Grad Date"), " Spring 2028 ");
-    await user.type(screen.getByLabelText("Birth Year"), "2006");
+
+    for (const [name, value] of [
+      ["LinkedIn Username", " alex-rivera "],
+      ["Instagram Username", " alex.rivera "],
+      ["Career", " Engineer "],
+      ["Company", " Acme "],
+      ["Industry", " Technology "],
+      ["School", " Example University "],
+      ["Grad Date", " Spring 2028 "],
+      ["Birth Year", "2006"],
+      ["Profile notes", " Private notes "],
+    ] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name }), {
+        target: { value },
+      });
+    }
+
     await user.click(screen.getByRole("textbox", { name: "Gender" }));
     await user.click(await screen.findByRole("option", { name: "Female" }));
     await user.click(screen.getByRole("checkbox", { name: "Discord" }));
     await user.click(screen.getByRole("checkbox", { name: "LinkedIn" }));
-    await user.type(screen.getByLabelText("Profile notes"), " Private notes ");
 
     submitForm();
     await waitFor(() =>
