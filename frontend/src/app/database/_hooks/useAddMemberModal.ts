@@ -21,6 +21,8 @@ const detailFields = [
   "company",
   "industry",
   "secondaryEmails",
+  "birthYear",
+  "gender",
 ] as const;
 
 export function useAddMemberModal(onCreated: () => void, onClose: () => void) {

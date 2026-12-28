@@ -7,4 +7,5 @@ export type {
   MemberRole,
   MemberUpdate,
   NewMember,
+  Gender,
 } from "@/lib/api/generated/types.gen";

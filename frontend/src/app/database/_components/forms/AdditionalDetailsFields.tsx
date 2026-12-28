@@ -1,16 +1,29 @@
-import { Checkbox, Group, SimpleGrid, TextInput } from "@mantine/core";
+import { Checkbox, Group, Select, SimpleGrid, TextInput } from "@mantine/core";
 
 import type { MemberForm } from "@/app/database/_hooks/useMemberForm";
 
 import { SecondaryEmailsField } from "@/app/database/_components/forms/SecondaryEmailsField";
 import { SuggestionField } from "@/app/database/_components/forms/SuggestionField";
 import { communicationOptions } from "@/app/database/_components/shared/communicationMethods";
+import { genderOptions } from "@/app/database/_components/shared/memberGender";
 
 const textFields = [
   ["discordId", "Discord ID"],
   ["discordUsername", "Discord Username"],
   ["linkedinUsername", "LinkedIn Username"],
   ["instagramUsername", "Instagram Username"],
+] as const;
+
+const suggestionFields = [
+  ["career", "careers", "Career"],
+  ["company", "companies", "Company"],
+  ["industry", "industries", "Industry"],
+] as const;
+
+const detailFields = [
+  ["school", "School", "e.g. Hunter College"],
+  ["gradDate", "Grad Date", "e.g. Spring 2028"],
+  ["birthYear", "Birth Year", "e.g. 2006"],
 ] as const;
 
 export function AdditionalDetailsFields({
@@ -31,36 +44,31 @@ export function AdditionalDetailsFields({
             disabled={pending}
           />
         ))}
-        <SuggestionField
-          form={form}
-          field="career"
-          kind="careers"
-          label="Career"
-          disabled={pending}
-        />
-        <SuggestionField
-          form={form}
-          field="company"
-          kind="companies"
-          label="Company"
-          disabled={pending}
-        />
-        <SuggestionField
-          form={form}
-          field="industry"
-          kind="industries"
-          label="Industry"
-          disabled={pending}
-        />
-        <TextInput
-          {...form.getInputProps("school")}
-          label="School"
-          disabled={pending}
-        />
-        <TextInput
-          {...form.getInputProps("gradDate")}
-          label="Grad Date"
-          placeholder="e.g. Spring 2028"
+        {suggestionFields.map(([field, kind, label]) => (
+          <SuggestionField
+            key={field}
+            form={form}
+            field={field}
+            kind={kind}
+            label={label}
+            disabled={pending}
+          />
+        ))}
+        {detailFields.map(([field, label, placeholder]) => (
+          <TextInput
+            key={field}
+            {...form.getInputProps(field)}
+            label={label}
+            placeholder={placeholder}
+            disabled={pending}
+          />
+        ))}
+        <Select
+          {...form.getInputProps("gender")}
+          label="Gender"
+          data={genderOptions}
+          clearable
+          placeholder="Select gender"
           disabled={pending}
         />
         <SecondaryEmailsField form={form} pending={pending} />

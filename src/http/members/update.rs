@@ -6,7 +6,7 @@ use axum::{
 use super::domain::{MemberUpdate, UpdateResponse};
 use super::{MembersApi, sensitive_member};
 use crate::{
-    grpc::{self, MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamError},
+    grpc::{self, MembersAdminGrpcClient, error::UpstreamError},
     metrics::GrpcMethod,
 };
 
@@ -18,12 +18,12 @@ use crate::{
     request_body = MemberUpdate,
     responses(UpdateResponse, UpstreamError),
 )]
-pub async fn update<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
+pub async fn update<MAGC: MembersAdminGrpcClient>(
     State(MembersApi {
         members_admin_grpc_client: client,
         timeout,
         ..
-    }): State<MembersApi<MGC, MAGC>>,
+    }): State<MembersApi<MAGC>>,
     Path(member_id): Path<i32>,
     body: Result<Json<MemberUpdate>, JsonRejection>,
 ) -> Result<UpdateResponse, UpstreamError> {

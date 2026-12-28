@@ -34,7 +34,7 @@ function emptyMessage(table: MemberTable) {
     return "No members match your search";
   }
 
-  return table.roles.length > 0 ?
+  return table.hasFilters ?
       "No members match these filters"
     : "Members will appear here";
 }

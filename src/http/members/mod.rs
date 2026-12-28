@@ -19,27 +19,24 @@ use axum::{
 use members_grpc_service::members::{self, admin::SensitiveMember};
 
 use crate::{
-    grpc::{self, MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamError},
+    grpc::{self, MembersAdminGrpcClient, error::UpstreamError},
     metrics::GrpcMethod,
 };
 
 #[derive(Clone)]
-pub struct MembersApi<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient> {
-    members_grpc_client: MGC,
+pub struct MembersApi<MAGC: MembersAdminGrpcClient> {
     members_admin_grpc_client: MAGC,
     timeout: Duration,
     members_admin_grpc_bulk_import_timeout: Duration,
 }
 
-impl<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient> MembersApi<MGC, MAGC> {
+impl<MAGC: MembersAdminGrpcClient> MembersApi<MAGC> {
     pub fn new(
-        members_grpc_client: MGC,
         members_admin_grpc_client: MAGC,
         timeout: Duration,
         members_admin_grpc_bulk_import_timeout: Duration,
     ) -> Self {
         Self {
-            members_grpc_client,
             members_admin_grpc_client,
             timeout,
             members_admin_grpc_bulk_import_timeout,
@@ -50,16 +47,16 @@ impl<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient> MembersApi<MGC, MAGC>
         Router::new()
             .route(
                 "/members",
-                get(list::list::<MGC, MAGC>).post(create::create::<MGC, MAGC>),
+                get(list::list::<MAGC>).post(create::create::<MAGC>),
             )
             .route(
                 "/members/bulk",
-                post(bulk::bulk_import::<MGC, MAGC>).layer(DefaultBodyLimit::max(2 * 1024 * 1024)),
+                post(bulk::bulk_import::<MAGC>).layer(DefaultBodyLimit::max(2 * 1024 * 1024)),
             )
-            .route("/members/archive", post(archive::archive_many::<MGC, MAGC>))
+            .route("/members/archive", post(archive::archive_many::<MAGC>))
             .route(
                 "/members/{member_id}",
-                get(details::details::<MGC, MAGC>).put(update::update::<MGC, MAGC>),
+                get(details::details::<MAGC>).put(update::update::<MAGC>),
             )
             .with_state(self)
     }

@@ -8,9 +8,10 @@ import {
   Title,
 } from "@mantine/core";
 
+import type { MemberFilters } from "@/app/database/_components/shared/types";
 import type { MemberTable } from "@/app/database/_hooks/useMemberTable";
 
-import { RoleFilter } from "@/app/database/_components/table/RoleFilter";
+import { FilterMenu } from "@/app/database/_components/table/FilterMenu";
 
 function plural(count: number, noun: string) {
   return `${count} ${count === 1 ? noun : `${noun}s`}`;
@@ -23,7 +24,7 @@ export function DatabaseHeader({
 }: {
   table: MemberTable;
   onAdd: () => void;
-  onFiltersChange: (roles: string[]) => void;
+  onFiltersChange: (filters: MemberFilters) => void;
 }) {
   const total = table.members.data?.total;
 
@@ -41,14 +42,14 @@ export function DatabaseHeader({
         <Button type="button" onClick={onAdd}>
           Add
         </Button>
-        <RoleFilter roles={table.roles} onChange={onFiltersChange} />
+        <FilterMenu filters={table.filters} onChange={onFiltersChange} />
       </Stack>
     </Group>
   );
 }
 
 export function MatchingCount({ table }: { table: MemberTable }) {
-  const filtered = table.hasSearch || table.roles.length > 0;
+  const filtered = table.hasSearch || table.hasFilters;
 
   if (!filtered || table.members.data === undefined || table.loading) {
     return null;

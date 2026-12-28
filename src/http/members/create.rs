@@ -6,7 +6,7 @@ use axum::{
 use super::MembersApi;
 use super::domain::{CreateResponse, NewMember};
 use crate::{
-    grpc::{self, MembersAdminGrpcClient, MembersGrpcClient, error::UpstreamError},
+    grpc::{self, MembersAdminGrpcClient, error::UpstreamError},
     metrics::GrpcMethod,
 };
 
@@ -17,12 +17,12 @@ use crate::{
     request_body = NewMember,
     responses(CreateResponse, UpstreamError),
 )]
-pub async fn create<MGC: MembersGrpcClient, MAGC: MembersAdminGrpcClient>(
+pub async fn create<MAGC: MembersAdminGrpcClient>(
     State(MembersApi {
         members_admin_grpc_client: mut client,
         timeout,
         ..
-    }): State<MembersApi<MGC, MAGC>>,
+    }): State<MembersApi<MAGC>>,
     body: Result<Json<NewMember>, JsonRejection>,
 ) -> Result<CreateResponse, UpstreamError> {
     let Json(body) = body.map_err(|_| UpstreamError::InvalidArgument)?;

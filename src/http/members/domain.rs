@@ -6,12 +6,13 @@ use axum::{
 use members_grpc_service::members::{
     self,
     admin::{
-        CreateMemberRequest, MemberCreated, MemberOperation, MemberOperationFailed,
+        self, CreateMemberRequest, MemberCreated, MemberOperation, MemberOperationFailed,
         MemberUnchanged, MemberUpdated, SensitiveMember, UpsertMemberRequest,
         member_operation::Operation, member_operation_result::Outcome,
     },
 };
 use serde::{Deserialize, Deserializer, Serialize};
+use time::OffsetDateTime;
 
 use crate::{
     grpc::error::UpstreamError,
@@ -59,6 +60,43 @@ impl TryFrom<i32> for MemberRole {
             Ok(members::MemberRole::Volunteer) => Ok(MemberRole::Volunteer),
             Ok(members::MemberRole::Googler) => Ok(MemberRole::Googler),
             Ok(members::MemberRole::RecruitmentLead) => Ok(MemberRole::RecruitmentLead),
+            _ => Err(()),
+        }
+    }
+}
+
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, strum::EnumString, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+pub enum Gender {
+    Male,
+    Female,
+    NonBinary,
+    Other,
+}
+
+impl From<Gender> for i32 {
+    fn from(gender: Gender) -> Self {
+        match gender {
+            Gender::Male => admin::Gender::Male as i32,
+            Gender::Female => admin::Gender::Female as i32,
+            Gender::NonBinary => admin::Gender::NonBinary as i32,
+            Gender::Other => admin::Gender::Other as i32,
+        }
+    }
+}
+
+impl TryFrom<i32> for Gender {
+    type Error = ();
+
+    fn try_from(gender: i32) -> Result<Self, Self::Error> {
+        match admin::Gender::try_from(gender) {
+            Ok(admin::Gender::Male) => Ok(Gender::Male),
+            Ok(admin::Gender::Female) => Ok(Gender::Female),
+            Ok(admin::Gender::NonBinary) => Ok(Gender::NonBinary),
+            Ok(admin::Gender::Other) => Ok(Gender::Other),
             _ => Err(()),
         }
     }
@@ -181,30 +219,10 @@ pub struct Member {
     pub roles: Option<Vec<MemberRole>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub secondary_emails: Option<Vec<String>>,
-}
-
-impl From<members::Member> for Member {
-    fn from(value: members::Member) -> Self {
-        Self {
-            member_id: value.member_id,
-            email: value.email,
-            first_name: value.first_name,
-            last_name: value.last_name,
-            joined_at: value.joined_at.map(|v| v.to_string()),
-            discord_id: value.discord_id,
-            discord_username: value.discord_username,
-            linkedin_username: value.linkedin_username,
-            instagram_username: value.instagram_username,
-            career: value.career,
-            company: value.company,
-            industry: value.industry,
-            school: value.school,
-            grad_date: value.grad_date,
-            preferred_communications: stored_preferences(value.preferred_communications),
-            roles: stored_roles(value.roles),
-            secondary_emails: stored_emails(value.secondary_emails),
-        }
-    }
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub birth_year: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gender: Option<Gender>,
 }
 
 impl From<SensitiveMember> for Member {
@@ -227,6 +245,8 @@ impl From<SensitiveMember> for Member {
             preferred_communications: stored_preferences(value.preferred_communications),
             roles: stored_roles(value.roles),
             secondary_emails: stored_emails(value.secondary_emails),
+            birth_year: value.birth_year,
+            gender: value.gender.and_then(|g| g.try_into().ok()),
         }
     }
 }
@@ -311,6 +331,12 @@ pub struct NewMember {
     pub profile: Option<String>,
     pub roles: Option<Vec<MemberRole>>,
     pub secondary_emails: Option<Vec<String>>,
+    pub birth_year: Option<i32>,
+    pub gender: Option<Gender>,
+}
+
+fn is_valid_birth_year(year: i32) -> bool {
+    (1900..=OffsetDateTime::now_utc().year()).contains(&year)
 }
 
 impl TryFrom<NewMember> for CreateMemberRequest {
@@ -322,6 +348,13 @@ impl TryFrom<NewMember> for CreateMemberRequest {
         let last_name = input.last_name.trim().to_owned();
 
         if email.is_empty() || first_name.is_empty() || last_name.is_empty() {
+            return Err(UpstreamError::InvalidArgument);
+        }
+
+        if input
+            .birth_year
+            .is_some_and(|year| !is_valid_birth_year(year))
+        {
             return Err(UpstreamError::InvalidArgument);
         }
 
@@ -356,6 +389,8 @@ impl TryFrom<NewMember> for CreateMemberRequest {
                 .secondary_emails
                 .map(emails_request)
                 .filter(|list| !list.emails.is_empty()),
+            birth_year: input.birth_year,
+            gender: input.gender.map(i32::from),
         })
     }
 }
@@ -488,6 +523,10 @@ pub struct MemberUpdate {
     pub roles: Option<Option<Vec<MemberRole>>>,
     #[serde(default, deserialize_with = "deserialize_update")]
     pub secondary_emails: Option<Option<Vec<String>>>,
+    #[serde(default, deserialize_with = "deserialize_update")]
+    pub birth_year: Option<Option<i32>>,
+    #[serde(default, deserialize_with = "deserialize_update")]
+    pub gender: Option<Option<Gender>>,
 }
 
 pub fn deserialize_update<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
@@ -536,6 +575,10 @@ impl MemberUpdate {
             secondary_emails: self
                 .secondary_emails
                 .map(|emails| emails_request(emails.unwrap_or_default())),
+            birth_year: self.birth_year.map(|year| year.unwrap_or(0)),
+            gender: self
+                .gender
+                .map(|gender| gender.map_or(admin::Gender::Unspecified as i32, i32::from)),
         };
 
         validate_update_fields(&request)?;
@@ -597,6 +640,13 @@ pub fn validate_update_fields(
         }
     }
 
+    if input
+        .birth_year
+        .is_some_and(|year| year != 0 && !is_valid_birth_year(year))
+    {
+        return Err(UpstreamError::InvalidArgument);
+    }
+
     Ok(())
 }
 
@@ -635,8 +685,9 @@ pub struct ArchiveResults {
 mod tests {
     use members_grpc_service::members::{
         self,
-        admin::{CreateMemberRequest, SensitiveMember},
+        admin::{self, CreateMemberRequest, SensitiveMember},
     };
+    use time::OffsetDateTime;
 
     use crate::{
         grpc::error::UpstreamError,
@@ -734,6 +785,8 @@ mod tests {
             profile: None,
             roles: None,
             secondary_emails: None,
+            birth_year: None,
+            gender: None,
         }
     }
 
@@ -788,6 +841,8 @@ mod tests {
             profile: Some(None),
             roles: None,
             secondary_emails: Some(Some(vec!["  ".into(), "  another@example.com  ".into()])),
+            birth_year: None,
+            gender: None,
         };
 
         let request = input.into_request(42).unwrap();
@@ -832,6 +887,8 @@ mod tests {
                 profile: None,
                 roles: None,
                 secondary_emails: None,
+                birth_year: None,
+                gender: None,
             };
 
             assert_eq!(input.into_request(1).is_ok(), valid, "{id}");
@@ -855,6 +912,8 @@ mod tests {
             profile: None,
             roles: None,
             secondary_emails: None,
+            birth_year: None,
+            gender: None,
         };
 
         assert!(matches!(
@@ -888,6 +947,8 @@ mod tests {
                 profile: None,
                 roles: None,
                 secondary_emails: None,
+                birth_year: None,
+                gender: None,
             };
 
             assert!(matches!(
@@ -947,6 +1008,95 @@ mod tests {
             let request = input.into_request(42).unwrap();
 
             assert_eq!(request.roles.map(|sent| sent.values), expected);
+        }
+    }
+
+    #[test]
+    fn create_checks_and_forwards_birth_year_and_gender() {
+        let female = Some(admin::Gender::Female as i32);
+        let current_year = OffsetDateTime::now_utc().year();
+
+        for (birth_year, expected) in [
+            (0, None),
+            (1899, None),
+            (1900, Some((Some(1900), female))),
+            (current_year, Some((Some(current_year), female))),
+            (current_year + 1, None),
+        ] {
+            let sent = CreateMemberRequest::try_from(NewMember {
+                birth_year: Some(birth_year),
+                gender: Some(super::Gender::Female),
+                ..new_member()
+            })
+            .ok()
+            .map(|request| (request.birth_year, request.gender));
+
+            assert_eq!(sent, expected);
+        }
+    }
+
+    #[test]
+    fn update_keeps_clears_replaces_or_rejects_birth_year_and_gender() {
+        let next_year = OffsetDateTime::now_utc().year() + 1;
+
+        for (body, expected) in [
+            (serde_json::json!({}), Some((None, None))),
+            (
+                serde_json::json!({ "birth_year": null, "gender": null }),
+                Some((Some(0), Some(admin::Gender::Unspecified as i32))),
+            ),
+            (
+                serde_json::json!({ "birth_year": 1998, "gender": "non_binary" }),
+                Some((Some(1998), Some(admin::Gender::NonBinary as i32))),
+            ),
+            (serde_json::json!({ "birth_year": 1899 }), None),
+            (serde_json::json!({ "birth_year": next_year }), None),
+        ] {
+            let mut input = body;
+            input["expected_updated_at"] = "2020-01-01T00:00:00Z".into();
+            let input: super::MemberUpdate = serde_json::from_value(input).unwrap();
+
+            let sent = input
+                .into_request(42)
+                .ok()
+                .map(|request| (request.birth_year, request.gender));
+
+            assert_eq!(sent, expected);
+        }
+
+        assert!(
+            serde_json::from_value::<super::MemberUpdate>(serde_json::json!({
+                "expected_updated_at": "2020-01-01T00:00:00Z",
+                "gender": "unspecified"
+            }))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn stored_gender_maps_to_json_and_hides_unknown_values() {
+        for (gender, expected) in [
+            (0, None),
+            (99, None),
+            (1, Some("male")),
+            (2, Some("female")),
+            (3, Some("non_binary")),
+            (4, Some("other")),
+        ] {
+            let stored = SensitiveMember {
+                birth_year: Some(1998),
+                gender: Some(gender),
+                ..Default::default()
+            };
+
+            let details = serde_json::to_value(super::MemberDetails::from(stored)).unwrap();
+
+            assert_eq!(details["birth_year"], 1998);
+            assert_eq!(
+                details.get("gender").and_then(serde_json::Value::as_str),
+                expected,
+                "{gender}"
+            );
         }
     }
 

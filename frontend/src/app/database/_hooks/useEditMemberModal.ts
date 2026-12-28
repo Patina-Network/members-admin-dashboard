@@ -18,6 +18,8 @@ const detailFields = [
   "linkedinUsername",
   "instagramUsername",
   "secondaryEmails",
+  "birthYear",
+  "gender",
 ] as const;
 
 export function useEditMemberModal(member: MemberDetails, onClose: () => void) {

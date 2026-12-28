@@ -2,6 +2,7 @@ import type { MemberFormValues } from "@/app/database/_components/shared/types";
 import type { MemberDetails, MemberUpdate, NewMember } from "@/lib/api/types";
 
 import {
+  validateBirthYear,
   validateDiscordId,
   validateEmail,
   validateJoinedAtInput,
@@ -30,6 +31,8 @@ export const emptyMemberForm: MemberFormValues = {
   profile: "",
   roles: [],
   secondaryEmails: [],
+  birthYear: "",
+  gender: null,
 };
 
 const updatableFields: [keyof MemberFormValues, UpdatableField][] = [
@@ -49,6 +52,8 @@ const updatableFields: [keyof MemberFormValues, UpdatableField][] = [
   ["preferredCommunications", "preferred_communications"],
   ["profile", "profile"],
   ["roles", "roles"],
+  ["birthYear", "birth_year"],
+  ["gender", "gender"],
 ];
 
 const discordFields = new Set<keyof MemberFormValues>([
@@ -98,6 +103,7 @@ export function memberFormValidators(
     secondaryEmails: validateSecondaryEmails,
     firstName: validateRequired("First name"),
     lastName: validateRequired("Last name"),
+    birthYear: validateBirthYear,
     joinedAt: (value: string) =>
       editing ? null : validateJoinedAtInput(value),
   };
@@ -128,6 +134,9 @@ export function toNewMember(values: MemberFormValues): NewMember {
       : null,
     profile: optionalText(values.profile),
     roles: values.roles.length > 0 ? values.roles : null,
+    birth_year:
+      values.birthYear.trim() === "" ? null : Number(values.birthYear),
+    gender: values.gender,
   };
 }
 
@@ -164,6 +173,8 @@ export function memberToFormValues(
     roles: member.roles ?? [],
     discordId: member.discord_id ?? "",
     discordUsername: member.discord_username ?? "",
+    birthYear: member.birth_year?.toString() ?? "",
+    gender: member.gender ?? null,
   };
 }
 
