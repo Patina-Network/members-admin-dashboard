@@ -36,12 +36,12 @@ describe("CSV import", () => {
     "reads several roles from the %s column",
     (column) => {
       const rows = parseMembersCsv(
-        `email,first_name,last_name,${column}\na@b.com,A,B,mentor; donor;donor\nc@d.com,C,D,googler;recruitment_lead\ne@f.com,E,F,`,
+        `email,first_name,last_name,${column}\na@b.com,A,B,mentor; donor;donor\nc@d.com,C,D,board;volunteer\ne@f.com,E,F,`,
       );
 
       expect(rows.map((row) => row.member.roles)).toEqual([
         ["mentor", "donor"],
-        ["googler", "recruitment_lead"],
+        ["board", "volunteer"],
         null,
       ]);
     },
