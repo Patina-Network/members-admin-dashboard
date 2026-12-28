@@ -10,12 +10,16 @@ import {
   isMemberRole,
   roleOptions,
 } from "@/app/database/_components/shared/memberRoles";
+import {
+  isReversedBirthYearRange,
+  validateBirthYearFilter,
+} from "@/app/database/_components/shared/memberValidation";
 
 export function FilterMenu({ filters, onChange }: FilterMenuProps) {
-  const reversed =
-    filters.minBirthYear.length === 4 &&
-    filters.maxBirthYear.length === 4 &&
-    Number(filters.minBirthYear) > Number(filters.maxBirthYear);
+  const reversed = isReversedBirthYearRange(
+    filters.minBirthYear,
+    filters.maxBirthYear,
+  );
 
   return (
     <Popover position="bottom-end" shadow="md">
@@ -54,6 +58,7 @@ export function FilterMenu({ filters, onChange }: FilterMenuProps) {
           </Checkbox.Group>
           <TextInput
             label="Born from"
+            error={validateBirthYearFilter(filters.minBirthYear)}
             inputMode="numeric"
             value={filters.minBirthYear}
             onChange={(event) => {
@@ -62,7 +67,11 @@ export function FilterMenu({ filters, onChange }: FilterMenuProps) {
           />
           <TextInput
             label="Born to"
-            error={reversed && "Must not be before Born from"}
+            error={
+              reversed ?
+                "Must not be before Born from"
+              : validateBirthYearFilter(filters.maxBirthYear)
+            }
             inputMode="numeric"
             value={filters.maxBirthYear}
             onChange={(event) => {

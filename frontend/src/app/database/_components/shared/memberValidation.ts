@@ -69,6 +69,18 @@ export function validateBirthYear(value: string) {
   return isValidBirthYear(Number(value)) ? null : "Enter a valid year";
 }
 
+export function validateBirthYearFilter(value: string) {
+  const stillTyping = /^\d{1,3}$/.test(value);
+
+  return stillTyping ? null : validateBirthYear(value);
+}
+
+export function isReversedBirthYearRange(from: string, to: string) {
+  const [min, max] = [Number(from), Number(to)];
+
+  return isValidBirthYear(min) && isValidBirthYear(max) && min > max;
+}
+
 export function validateJoinedAtInput(value: string) {
   if (value === "") {
     return null;

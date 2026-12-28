@@ -225,32 +225,6 @@ pub struct Member {
     pub gender: Option<Gender>,
 }
 
-impl From<members::Member> for Member {
-    fn from(value: members::Member) -> Self {
-        Self {
-            member_id: value.member_id,
-            email: value.email,
-            first_name: value.first_name,
-            last_name: value.last_name,
-            joined_at: value.joined_at.map(|v| v.to_string()),
-            discord_id: value.discord_id,
-            discord_username: value.discord_username,
-            linkedin_username: value.linkedin_username,
-            instagram_username: value.instagram_username,
-            career: value.career,
-            company: value.company,
-            industry: value.industry,
-            school: value.school,
-            grad_date: value.grad_date,
-            preferred_communications: stored_preferences(value.preferred_communications),
-            roles: stored_roles(value.roles),
-            secondary_emails: stored_emails(value.secondary_emails),
-            birth_year: None,
-            gender: None,
-        }
-    }
-}
-
 impl From<SensitiveMember> for Member {
     fn from(value: SensitiveMember) -> Self {
         Self {

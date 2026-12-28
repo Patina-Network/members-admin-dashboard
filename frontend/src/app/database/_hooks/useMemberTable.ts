@@ -5,7 +5,10 @@ import type { MemberFilters } from "@/app/database/_components/shared/types";
 
 import { isGender } from "@/app/database/_components/shared/memberGender";
 import { isMemberRole } from "@/app/database/_components/shared/memberRoles";
-import { isValidBirthYear } from "@/app/database/_components/shared/memberValidation";
+import {
+  isReversedBirthYearRange,
+  isValidBirthYear,
+} from "@/app/database/_components/shared/memberValidation";
 import { useMembersQuery } from "@/lib/api/queries/members";
 import { useCanonicalSearchParam } from "@/lib/hooks/useCanonicalSearchParam";
 
@@ -115,14 +118,18 @@ export function useMemberTable() {
   const [debouncedSearch] = useDebouncedValue(search, 250);
   const searching = search !== debouncedSearch;
   const birthYears = birthYearRange(filters);
+  const reversed = isReversedBirthYearRange(
+    filters.minBirthYear,
+    filters.maxBirthYear,
+  );
 
   const members = useMembersQuery(
     debouncedSearch,
     page,
     { roles: filters.roles, genders: filters.genders, ...birthYears },
-    !searching,
+    !searching && !reversed,
   );
-  const loading = members.isPending || searching;
+  const loading = searching || (members.isPending && !reversed);
   const pageCount = Math.max(1, members.data?.pages ?? 0);
   const currentPage = Math.min(members.data?.page ?? page, pageCount);
 
