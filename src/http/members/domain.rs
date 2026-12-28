@@ -12,6 +12,7 @@ use members_grpc_service::members::{
     },
 };
 use serde::{Deserialize, Deserializer, Serialize};
+use time::OffsetDateTime;
 
 use crate::{
     grpc::error::UpstreamError,
@@ -360,6 +361,10 @@ pub struct NewMember {
     pub gender: Option<Gender>,
 }
 
+fn is_valid_birth_year(year: i32) -> bool {
+    (1900..=OffsetDateTime::now_utc().year()).contains(&year)
+}
+
 impl TryFrom<NewMember> for CreateMemberRequest {
     type Error = UpstreamError;
 
@@ -374,7 +379,7 @@ impl TryFrom<NewMember> for CreateMemberRequest {
 
         if input
             .birth_year
-            .is_some_and(|year| !(1900..=2100).contains(&year))
+            .is_some_and(|year| !is_valid_birth_year(year))
         {
             return Err(UpstreamError::InvalidArgument);
         }
@@ -663,7 +668,7 @@ pub fn validate_update_fields(
 
     if input
         .birth_year
-        .is_some_and(|year| year != 0 && !(1900..=2100).contains(&year))
+        .is_some_and(|year| year != 0 && !is_valid_birth_year(year))
     {
         return Err(UpstreamError::InvalidArgument);
     }
@@ -708,6 +713,7 @@ mod tests {
         self,
         admin::{self, CreateMemberRequest, SensitiveMember},
     };
+    use time::OffsetDateTime;
 
     use crate::{
         grpc::error::UpstreamError,
@@ -1034,13 +1040,14 @@ mod tests {
     #[test]
     fn create_checks_and_forwards_birth_year_and_gender() {
         let female = Some(admin::Gender::Female as i32);
+        let current_year = OffsetDateTime::now_utc().year();
 
         for (birth_year, expected) in [
             (0, None),
             (1899, None),
             (1900, Some((Some(1900), female))),
-            (2100, Some((Some(2100), female))),
-            (2101, None),
+            (current_year, Some((Some(current_year), female))),
+            (current_year + 1, None),
         ] {
             let sent = CreateMemberRequest::try_from(NewMember {
                 birth_year: Some(birth_year),
@@ -1056,6 +1063,8 @@ mod tests {
 
     #[test]
     fn update_keeps_clears_replaces_or_rejects_birth_year_and_gender() {
+        let next_year = OffsetDateTime::now_utc().year() + 1;
+
         for (body, expected) in [
             (serde_json::json!({}), Some((None, None))),
             (
@@ -1067,7 +1076,7 @@ mod tests {
                 Some((Some(1998), Some(admin::Gender::NonBinary as i32))),
             ),
             (serde_json::json!({ "birth_year": 1899 }), None),
-            (serde_json::json!({ "birth_year": 2101 }), None),
+            (serde_json::json!({ "birth_year": next_year }), None),
         ] {
             let mut input = body;
             input["expected_updated_at"] = "2020-01-01T00:00:00Z".into();

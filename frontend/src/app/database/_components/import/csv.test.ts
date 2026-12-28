@@ -172,6 +172,12 @@ describe("CSV regression cases", () => {
     expect(() => parseMembersCsv(`${header}\na@b.com,A,B,1800,`)).toThrow(
       "birth_year",
     );
+
+    const nextYear = new Date().getUTCFullYear() + 1;
+
+    expect(() =>
+      parseMembersCsv(`${header}\na@b.com,A,B,${nextYear},`),
+    ).toThrow("birth_year");
     expect(() => parseMembersCsv(`${header}\na@b.com,A,B,,unknown`)).toThrow(
       "gender must be one of",
     );

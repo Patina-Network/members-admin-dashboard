@@ -5,6 +5,7 @@ import type { MemberFilters } from "@/app/database/_components/shared/types";
 
 import { isGender } from "@/app/database/_components/shared/memberGender";
 import { isMemberRole } from "@/app/database/_components/shared/memberRoles";
+import { isValidBirthYear } from "@/app/database/_components/shared/memberValidation";
 import { useMembersQuery } from "@/lib/api/queries/members";
 import { useCanonicalSearchParam } from "@/lib/hooks/useCanonicalSearchParam";
 
@@ -19,9 +20,7 @@ function parsePage(raw: string | null) {
 function parseYear(raw: string) {
   const year = Number(raw);
 
-  return Number.isInteger(year) && year >= 1900 && year <= 2100 ?
-      year
-    : undefined;
+  return isValidBirthYear(year) ? year : undefined;
 }
 
 function birthYearRange(filters: MemberFilters) {
