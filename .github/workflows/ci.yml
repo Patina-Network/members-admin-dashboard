@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Pipeline
-        uses: tahminator/pipeline/actions/setup@a424f92d486342e1255fcdf377a7569eb230aabe # 1.0.97
+        uses: tahminator/pipeline/actions/setup@f9b1d696087010cfea2fefbb4de0f109194d0732 # 1.1.4
         with:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Pipeline
-        uses: tahminator/pipeline/actions/setup@aa4f2ffcca89a9dcad96c1eac1e57b5a533f8c26 # 1.0.100
+        uses: tahminator/pipeline/actions/setup@f9b1d696087010cfea2fefbb4de0f109194d0732 # 1.1.4
         with:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
@@ -64,7 +64,7 @@ jobs:
           INSTALL_RUST: true
           RUST_TOOLCHAIN: "1.99.0"
           RUST_COMPONENTS: "clippy, rustfmt"
-          CARGO_PACKAGES: cargo-tarpaulin
+          RUST_TOOLS: cargo-tarpaulin@0.39.0
           INSTALL_NPM: true
           NODE_VERSION: "22"
           INSTALL_PNPM: true
@@ -85,7 +85,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Pipeline
-        uses: tahminator/pipeline/actions/setup@aa4f2ffcca89a9dcad96c1eac1e57b5a533f8c26 # 1.0.100
+        uses: tahminator/pipeline/actions/setup@f9b1d696087010cfea2fefbb4de0f109194d0732 # 1.1.4
         with:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
@@ -126,7 +126,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Pipeline
-        uses: tahminator/pipeline/actions/setup@aa4f2ffcca89a9dcad96c1eac1e57b5a533f8c26 # 1.0.100
+        uses: tahminator/pipeline/actions/setup@f9b1d696087010cfea2fefbb4de0f109194d0732 # 1.1.4
         with:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
@@ -134,8 +134,6 @@ jobs:
           HEADSCALE_ADDRESS: ${{ secrets.HEADSCALE_ADDRESS }}
           HEADSCALE_USER: ${{ secrets.HEADSCALE_USER }}
           HEADSCALE_PREAUTHKEY: ${{ secrets.HEADSCALE_PREAUTHKEY }}
-          INSTALL_RUST: true
-          RUST_TOOLCHAIN: "1.99.0"
 
       - name: Build image
         uses: ./.github/composite/build-image
@@ -163,7 +161,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Pipeline
-        uses: tahminator/pipeline/actions/setup@aa4f2ffcca89a9dcad96c1eac1e57b5a533f8c26 # 1.0.100
+        uses: tahminator/pipeline/actions/setup@f9b1d696087010cfea2fefbb4de0f109194d0732 # 1.1.4
         with:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
@@ -190,7 +188,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Pipeline
-        uses: tahminator/pipeline/actions/setup@aa4f2ffcca89a9dcad96c1eac1e57b5a533f8c26 # 1.0.100
+        uses: tahminator/pipeline/actions/setup@f9b1d696087010cfea2fefbb4de0f109194d0732 # 1.1.4
         with:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
