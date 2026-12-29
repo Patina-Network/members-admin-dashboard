@@ -162,8 +162,16 @@ mod tests {
                     members::MemberRole::Mentee as i32,
                     members::MemberRole::Donor as i32,
                     members::MemberRole::Volunteer as i32,
+                    members::MemberRole::RecruitmentLead as i32,
                 ]),
-                serde_json::json!(["board", "mentor", "mentee", "donor", "volunteer"]),
+                serde_json::json!([
+                    "board",
+                    "mentor",
+                    "mentee",
+                    "donor",
+                    "volunteer",
+                    "recruitment_lead"
+                ]),
             ),
             (
                 Some(vec![members::MemberRole::Unspecified as i32, i32::MAX]),

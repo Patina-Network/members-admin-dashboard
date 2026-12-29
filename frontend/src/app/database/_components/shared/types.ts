@@ -62,6 +62,7 @@ export type ArchiveMembersModalProps = {
 
 export type MemberFilters = {
   roles: MemberRole[];
+  googler: boolean;
   genders: Gender[];
   minBirthYear: string;
   maxBirthYear: string;

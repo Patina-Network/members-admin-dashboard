@@ -231,6 +231,7 @@ async function importMembers(body: BulkMembers) {
 
 type MemberListFilters = {
   roles?: string[];
+  googler?: boolean;
   genders?: string[];
   minBirthYear?: number | undefined;
   maxBirthYear?: number | undefined;
@@ -242,13 +243,20 @@ export const useMembersQuery = (
   filters: MemberListFilters = {},
   enabled = true,
 ) => {
-  const { roles = [], genders = [], minBirthYear, maxBirthYear } = filters;
+  const {
+    roles = [],
+    googler = false,
+    genders = [],
+    minBirthYear,
+    maxBirthYear,
+  } = filters;
 
   const params = {
     query: query.trim(),
     page,
     page_size: membersPerPage,
     roles: [...roles].sort().join(","),
+    ...(googler && { googler }),
     ...(genders.length > 0 && { genders: [...genders].sort().join(",") }),
     ...(minBirthYear !== undefined && { min_birth_year: minBirthYear }),
     ...(maxBirthYear !== undefined && { max_birth_year: maxBirthYear }),

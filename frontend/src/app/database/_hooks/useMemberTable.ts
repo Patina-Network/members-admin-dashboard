@@ -34,7 +34,13 @@ function birthYearRange(filters: MemberFilters) {
 }
 
 function clearFilters(params: URLSearchParams) {
-  for (const key of ["role", "gender", "minBirthYear", "maxBirthYear"]) {
+  for (const key of [
+    "role",
+    "googler",
+    "gender",
+    "minBirthYear",
+    "maxBirthYear",
+  ]) {
     params.delete(key);
   }
 }
@@ -59,6 +65,7 @@ function useMemberSearchParams() {
     search: searchParams.get("search") ?? "",
     filters: {
       roles: searchParams.getAll("role").filter(isMemberRole),
+      googler: searchParams.get("googler") === "true",
       genders: searchParams.getAll("gender").filter(isGender),
       minBirthYear: searchParams.get("minBirthYear") ?? "",
       maxBirthYear: searchParams.get("maxBirthYear") ?? "",
@@ -81,6 +88,10 @@ function useMemberSearchParams() {
 
         for (const role of filters.roles) {
           next.append("role", role);
+        }
+
+        if (filters.googler) {
+          next.set("googler", "true");
         }
 
         for (const gender of filters.genders) {
@@ -126,7 +137,12 @@ export function useMemberTable() {
   const members = useMembersQuery(
     debouncedSearch,
     page,
-    { roles: filters.roles, genders: filters.genders, ...birthYears },
+    {
+      roles: filters.roles,
+      googler: filters.googler,
+      genders: filters.genders,
+      ...birthYears,
+    },
     !searching && !reversed,
   );
   const loading = searching || (members.isPending && !reversed);
@@ -146,6 +162,7 @@ export function useMemberTable() {
     filters,
     hasFilters:
       filters.roles.length > 0 ||
+      filters.googler ||
       filters.genders.length > 0 ||
       Object.values(birthYears).some((year) => year !== undefined),
     currentPage,

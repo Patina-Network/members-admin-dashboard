@@ -202,6 +202,7 @@ function mockMemberPages(members: MemberDetails[], total = members.length) {
       (row) =>
         (roles.length === 0 ||
           row.roles?.some((role) => roles.includes(role)) === true) &&
+        (query?.googler !== true || row.company?.toLowerCase() === "google") &&
         matchesDemographics(row, query) &&
         (!prefix ||
           [row.first_name, row.last_name, row.email].some((value) =>
@@ -1828,6 +1829,61 @@ it("filters by donor and volunteer, alone and together", async () => {
   expect(await screen.findByText("1 matching member")).toBeInTheDocument();
   expect(screen.getByText("volunteer@example.com")).toBeInTheDocument();
   expect(screen.queryByText("both@example.com")).not.toBeInTheDocument();
+});
+
+it("tags members at Google and filters by Googler and Recruitment Lead", async () => {
+  mockMemberPages([
+    {
+      ...member,
+      member_id: 1,
+      email: "googler@example.com",
+      company: "google",
+    },
+    {
+      ...member,
+      member_id: 2,
+      email: "both@example.com",
+      company: "Google",
+      roles: ["recruitment_lead"],
+    },
+    {
+      ...member,
+      member_id: 3,
+      email: "lead@example.com",
+      company: "Google Ventures",
+      roles: ["recruitment_lead"],
+    },
+  ]);
+
+  renderPage(false, "/database?page=1");
+  const user = userEvent.setup();
+  await screen.findByText("lead@example.com");
+
+  expect(screen.getAllByText("Googler")).toHaveLength(2);
+
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  await user.click(screen.getByRole("checkbox", { name: "Googler" }));
+
+  expect(await screen.findByText("2 matching members")).toBeInTheDocument();
+  expect(screen.queryByText("lead@example.com")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+    "googler=true",
+  );
+
+  await user.click(
+    within(screen.getByRole("group", { name: "Roles" })).getByRole("checkbox", {
+      name: "Recruitment Lead",
+    }),
+  );
+
+  expect(await screen.findByText("1 matching member")).toBeInTheDocument();
+  expect(screen.getByText("both@example.com")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("checkbox", { name: "Googler" }));
+
+  expect(await screen.findByText("2 matching members")).toBeInTheDocument();
+  expect(screen.getByText("lead@example.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("googler");
 });
 
 it("filters by gender and birth year range, together and alone", async () => {

@@ -22,6 +22,9 @@ pub struct MemberListQuery {
     /// Comma-separated roles. Returns members that have at least one of them.
     #[serde(default)]
     roles: String,
+    /// Returns only members whose company is Google (case-insensitive).
+    #[serde(default)]
+    googler: bool,
     /// Earliest birth year to include (inclusive).
     #[serde(default)]
     min_birth_year: Option<i32>,
@@ -32,6 +35,8 @@ pub struct MemberListQuery {
     #[serde(default)]
     genders: String,
 }
+
+const GOOGLE: &str = "Google";
 
 fn default_page() -> u32 {
     1
@@ -99,12 +104,19 @@ pub async fn list<MAGC: MembersAdminGrpcClient>(
             .collect::<Result<Vec<_>, _>>()?
     };
 
+    let companies = if query.googler {
+        vec![GOOGLE.to_owned()]
+    } else {
+        Vec::new()
+    };
+
     let response = grpc::call(
         GrpcMethod::ListSensitiveMembers,
         timeout,
         admin::ListSensitiveMembersRequest {
             query: query.query.trim().to_owned(),
             roles,
+            companies,
             min_birth_year: query.min_birth_year,
             max_birth_year: query.max_birth_year,
             genders,
@@ -267,6 +279,10 @@ mod tests {
             ("donor", vec![members::MemberRole::Donor]),
             ("volunteer", vec![members::MemberRole::Volunteer]),
             (
+                "recruitment_lead",
+                vec![members::MemberRole::RecruitmentLead],
+            ),
+            (
                 "donor,volunteer",
                 vec![members::MemberRole::Donor, members::MemberRole::Volunteer],
             ),
@@ -291,6 +307,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn googler_filter_searches_by_company_alongside_roles() {
+        let lead = members::MemberRole::RecruitmentLead as i32;
+
+        for (params, companies, roles) in [
+            ("", vec![], vec![]),
+            ("googler=false", vec![], vec![]),
+            ("googler=true", vec!["Google"], vec![]),
+            (
+                "googler=true&roles=recruitment_lead",
+                vec!["Google"],
+                vec![lead],
+            ),
+        ] {
+            let client = FakeAdmin {
+                list_response: page(&[42]),
+                ..Default::default()
+            };
+            let response = super::list(
+                api_with_timeout(client.clone(), Duration::from_secs(1)),
+                Query::try_from_uri(&format!("/api/members?{params}").parse::<Uri>().unwrap()),
+            )
+            .await
+            .into_response();
+
+            assert_eq!(response.status(), StatusCode::OK);
+
+            let requests = sent(&client.list_requests);
+            assert_eq!(requests[0].companies, companies, "{params}");
+            assert_eq!(requests[0].roles, roles, "{params}");
+        }
+    }
+
+    #[tokio::test]
     async fn rejects_invalid_pagination_before_calling_upstream() {
         for query in [
             "page=0",
@@ -298,6 +347,8 @@ mod tests {
             "page_size=0",
             "page_size=101",
             "roles=unknown",
+            "roles=googler",
+            "googler=maybe",
             "roles=donor,unknown",
         ] {
             let client = FakeAdmin::default();

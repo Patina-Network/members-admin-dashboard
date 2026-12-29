@@ -1,8 +1,12 @@
-import { Button, Checkbox, Table } from "@mantine/core";
+import { Badge, Button, Checkbox, Table } from "@mantine/core";
 
 import type { MemberTableRowProps } from "@/app/database/_components/shared/types";
 
 import { display } from "@/app/database/_components/shared/display";
+import {
+  googlerLabel,
+  isGoogler,
+} from "@/app/database/_components/shared/googler";
 import { roleLabels } from "@/app/database/_components/shared/memberRoles";
 import { MemberDetailsRow } from "@/app/database/_components/table/MemberDetailsRow";
 
@@ -15,6 +19,9 @@ export function MemberTableRow({
   onEdit,
   onArchive,
 }: MemberTableRowProps) {
+  const googler = isGoogler(member);
+  const roles = (member.roles ?? []).map((role) => roleLabels[role]).join(", ");
+
   return (
     <>
       <Table.Tr>
@@ -33,7 +40,12 @@ export function MemberTableRow({
         <Table.Td>{member.last_name}</Table.Td>
         <Table.Td>{display(member.discord_username)}</Table.Td>
         <Table.Td>
-          {display(member.roles?.map((role) => roleLabels[role]).join(", "))}
+          {googler && roles === "" ? null : display(roles)}
+          {googler && (
+            <Badge ml={roles === "" ? 0 : "xs"} variant="light">
+              {googlerLabel}
+            </Badge>
+          )}
         </Table.Td>
         <Table.Td>
           <Button
