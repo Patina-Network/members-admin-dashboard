@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 2
 
       - name: Setup Pipeline
-        uses: tahminator/pipeline/actions/setup@aa4f2ffcca89a9dcad96c1eac1e57b5a533f8c26 # 1.0.100
+        uses: tahminator/pipeline/actions/setup@c0c09e02062b1ee11e483c964e01fe4a31813b6e # 1.0.108
         with:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
@@ -65,7 +65,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Pipeline
-        uses: tahminator/pipeline/actions/setup@aa4f2ffcca89a9dcad96c1eac1e57b5a533f8c26 # 1.0.100
+        uses: tahminator/pipeline/actions/setup@c0c09e02062b1ee11e483c964e01fe4a31813b6e # 1.0.108
         with:
           GITHUB_SCRIPTS_DIR: ./.ci/scripts
           SECRETS: ${{ toJSON(secrets) }}
