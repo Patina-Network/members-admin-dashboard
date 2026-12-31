@@ -2,6 +2,7 @@ import { Button, Checkbox, Popover, Stack, TextInput } from "@mantine/core";
 
 import type { FilterMenuProps } from "@/app/database/_components/shared/types";
 
+import { googlerLabel } from "@/app/database/_components/shared/googler";
 import {
   genderOptions,
   isGender,
@@ -43,6 +44,13 @@ export function FilterMenu({ filters, onChange }: FilterMenuProps) {
               ))}
             </Stack>
           </Checkbox.Group>
+          <Checkbox
+            label={googlerLabel}
+            checked={filters.googler}
+            onChange={(event) => {
+              onChange({ ...filters, googler: event.currentTarget.checked });
+            }}
+          />
           <Checkbox.Group
             label="Gender"
             value={filters.genders}

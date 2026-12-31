@@ -6,6 +6,7 @@ export const roleLabels: Record<MemberRole, string> = {
   mentee: "Mentee",
   donor: "Donor",
   volunteer: "Volunteer",
+  recruitment_lead: "Recruitment Lead",
 };
 
 export const roleOptions = Object.entries(roleLabels).map(([value, label]) => ({
