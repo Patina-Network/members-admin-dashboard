@@ -1,4 +1,5 @@
-use axum::extract::{Query, State, rejection::QueryRejection};
+use axum::extract::State;
+use axum_extra::extract::{Query, QueryRejection};
 use members_grpc_service::members::admin;
 use serde::Deserialize;
 
@@ -34,6 +35,9 @@ pub struct MemberListQuery {
     /// Comma-separated genders. Returns members whose gender is one of them.
     #[serde(default)]
     genders: String,
+    /// Careers, one per repeated parameter. Returns members whose career is one of them.
+    #[serde(default)]
+    careers: Vec<String>,
 }
 
 const GOOGLE: &str = "Google";
@@ -104,6 +108,14 @@ pub async fn list<MAGC: MembersAdminGrpcClient>(
             .collect::<Result<Vec<_>, _>>()?
     };
 
+    let careers = query
+        .careers
+        .iter()
+        .map(|career| career.trim())
+        .filter(|career| !career.is_empty())
+        .map(str::to_owned)
+        .collect();
+
     let companies = if query.googler {
         vec![GOOGLE.to_owned()]
     } else {
@@ -116,6 +128,7 @@ pub async fn list<MAGC: MembersAdminGrpcClient>(
         admin::ListSensitiveMembersRequest {
             query: query.query.trim().to_owned(),
             roles,
+            careers,
             companies,
             min_birth_year: query.min_birth_year,
             max_birth_year: query.max_birth_year,
@@ -142,10 +155,10 @@ pub async fn list<MAGC: MembersAdminGrpcClient>(
 #[cfg(test)]
 mod tests {
     use axum::{
-        extract::{Query, rejection::QueryRejection},
         http::{StatusCode, Uri},
         response::{IntoResponse, Response},
     };
+    use axum_extra::extract::{Query, QueryRejection};
     use members_grpc_service::members::{self, admin};
     use std::time::Duration;
 
@@ -450,6 +463,33 @@ mod tests {
                 requests[0].genders,
                 genders.into_iter().map(|g| g as i32).collect::<Vec<_>>()
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn forwards_trimmed_career_filters_and_drops_blank_ones() {
+        for (params, careers) in [
+            ("", vec![]),
+            ("careers=", vec![]),
+            ("careers=Designer", vec!["Designer"]),
+            (
+                "careers=%20Engineer%2C%20Senior%20&careers=%20&careers=Designer",
+                vec!["Engineer, Senior", "Designer"],
+            ),
+        ] {
+            let client = FakeAdmin {
+                list_response: page(&[42]),
+                ..Default::default()
+            };
+            let response = super::list(
+                api_with_timeout(client.clone(), Duration::from_secs(1)),
+                Query::try_from_uri(&format!("/api/members?{params}").parse::<Uri>().unwrap()),
+            )
+            .await
+            .into_response();
+
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(sent(&client.list_requests)[0].careers, careers, "{params}");
         }
     }
 

@@ -26,6 +26,12 @@ function parseYear(raw: string) {
   return isValidBirthYear(year) ? year : undefined;
 }
 
+function parseCareers(raw: string[]) {
+  const careers = raw.map((career) => career.trim()).filter(Boolean);
+
+  return [...new Set(careers)];
+}
+
 function birthYearRange(filters: MemberFilters) {
   return {
     minBirthYear: parseYear(filters.minBirthYear),
@@ -38,6 +44,7 @@ function clearFilters(params: URLSearchParams) {
     "role",
     "googler",
     "gender",
+    "career",
     "minBirthYear",
     "maxBirthYear",
   ]) {
@@ -67,6 +74,7 @@ function useMemberSearchParams() {
       roles: searchParams.getAll("role").filter(isMemberRole),
       googler: searchParams.get("googler") === "true",
       genders: searchParams.getAll("gender").filter(isGender),
+      careers: parseCareers(searchParams.getAll("career")),
       minBirthYear: searchParams.get("minBirthYear") ?? "",
       maxBirthYear: searchParams.get("maxBirthYear") ?? "",
     },
@@ -96,6 +104,10 @@ function useMemberSearchParams() {
 
         for (const gender of filters.genders) {
           next.append("gender", gender);
+        }
+
+        for (const career of filters.careers) {
+          next.append("career", career);
         }
 
         if (filters.minBirthYear !== "") {
@@ -141,6 +153,7 @@ export function useMemberTable() {
       roles: filters.roles,
       googler: filters.googler,
       genders: filters.genders,
+      careers: filters.careers,
       ...birthYears,
     },
     !searching && !reversed,
@@ -164,6 +177,7 @@ export function useMemberTable() {
       filters.roles.length > 0 ||
       filters.googler ||
       filters.genders.length > 0 ||
+      filters.careers.length > 0 ||
       Object.values(birthYears).some((year) => year !== undefined),
     currentPage,
     pageCount,

@@ -23,9 +23,12 @@ export const useOptionalSuggestionsQuery = (
   kind: SuggestionKind,
   query: string,
   enabled: boolean,
+  limit?: number,
 ) => {
   const source = sources[kind];
-  const options = { query: { query } };
+  const options = {
+    query: { query, ...(limit !== undefined && { limit }) },
+  };
 
   return useQuery({
     queryKey: source.key(options),

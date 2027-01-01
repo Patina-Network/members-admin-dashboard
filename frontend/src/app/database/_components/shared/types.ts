@@ -64,6 +64,7 @@ export type MemberFilters = {
   roles: MemberRole[];
   googler: boolean;
   genders: Gender[];
+  careers: string[];
   minBirthYear: string;
   maxBirthYear: string;
 };
@@ -71,6 +72,11 @@ export type MemberFilters = {
 export type FilterMenuProps = {
   filters: MemberFilters;
   onChange: (filters: MemberFilters) => void;
+};
+
+export type CareerFilterProps = {
+  careers: string[];
+  onChange: (careers: string[]) => void;
 };
 
 export type MemberTableRowProps = {
