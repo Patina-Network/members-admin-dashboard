@@ -1,8 +1,16 @@
-import { Button, Checkbox, Popover, SimpleGrid, Stack } from "@mantine/core";
+import {
+  Button,
+  Checkbox,
+  Group,
+  Popover,
+  SimpleGrid,
+  Stack,
+} from "@mantine/core";
 
 import type { FilterMenuProps } from "@/app/database/_components/shared/types";
 
 import { googlerLabel } from "@/app/database/_components/shared/googler";
+import { noFilters } from "@/app/database/_components/shared/memberFilters";
 import {
   genderOptions,
   isGender,
@@ -74,6 +82,17 @@ export function FilterMenu({ filters, onChange }: FilterMenuProps) {
             />
           </Stack>
         </SimpleGrid>
+        <Group justify="flex-end" mt="lg">
+          <Button
+            type="button"
+            color="red"
+            onClick={() => {
+              onChange(noFilters);
+            }}
+          >
+            Clear filters
+          </Button>
+        </Group>
       </Popover.Dropdown>
     </Popover>
   );

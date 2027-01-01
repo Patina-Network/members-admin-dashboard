@@ -1967,6 +1967,39 @@ it.each([
   },
 );
 
+it("clears every filter at once and keeps the search", async () => {
+  mockMemberPages([
+    { ...member, member_id: 1, email: "first@example.com" },
+    { ...member, member_id: 2, email: "second@example.com" },
+  ]);
+
+  renderPage(
+    false,
+    `/database?search=${member.first_name}&role=mentor&googler=true&gender=female&career=Designer&age=early_career`,
+  );
+  const user = userEvent.setup();
+  expect(await screen.findByText("0 matching members")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  expect(
+    await screen.findByRole("radio", { name: "26–34 (Early career)" }),
+  ).toBeChecked();
+  expect(
+    await screen.findByRole("checkbox", { name: "Designer" }),
+  ).toBeChecked();
+
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+  expect(await screen.findByText("2 matching members")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Any age" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Mentor" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Googler" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Female" })).not.toBeChecked();
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+    `/database?search=${member.first_name}&page=1`,
+  );
+});
+
 it("filters by one or more careers listed by the server", async () => {
   vi.mocked(careerSuggestions).mockResolvedValue({
     data: { suggestions: ["Designer", "Engineer, Senior"] },
