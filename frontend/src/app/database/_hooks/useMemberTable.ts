@@ -3,12 +3,12 @@ import { useSearchParams } from "react-router-dom";
 
 import type { MemberFilters } from "@/app/database/_components/shared/types";
 
+import {
+  birthYearsForAgeGroup,
+  parseAgeGroup,
+} from "@/app/database/_components/shared/memberAge";
 import { isGender } from "@/app/database/_components/shared/memberGender";
 import { isMemberRole } from "@/app/database/_components/shared/memberRoles";
-import {
-  isReversedBirthYearRange,
-  isValidBirthYear,
-} from "@/app/database/_components/shared/memberValidation";
 import { useMembersQuery } from "@/lib/api/queries/members";
 import { useCanonicalSearchParam } from "@/lib/hooks/useCanonicalSearchParam";
 
@@ -20,34 +20,14 @@ function parsePage(raw: string | null) {
   return Number.isSafeInteger(page) && page > 0 && page <= maxPage ? page : 1;
 }
 
-function parseYear(raw: string) {
-  const year = Number(raw);
-
-  return isValidBirthYear(year) ? year : undefined;
-}
-
 function parseCareers(raw: string[]) {
   const careers = raw.map((career) => career.trim()).filter(Boolean);
 
   return [...new Set(careers)];
 }
 
-function birthYearRange(filters: MemberFilters) {
-  return {
-    minBirthYear: parseYear(filters.minBirthYear),
-    maxBirthYear: parseYear(filters.maxBirthYear),
-  };
-}
-
 function clearFilters(params: URLSearchParams) {
-  for (const key of [
-    "role",
-    "googler",
-    "gender",
-    "career",
-    "minBirthYear",
-    "maxBirthYear",
-  ]) {
+  for (const key of ["role", "googler", "gender", "career", "age"]) {
     params.delete(key);
   }
 }
@@ -75,8 +55,7 @@ function useMemberSearchParams() {
       googler: searchParams.get("googler") === "true",
       genders: searchParams.getAll("gender").filter(isGender),
       careers: parseCareers(searchParams.getAll("career")),
-      minBirthYear: searchParams.get("minBirthYear") ?? "",
-      maxBirthYear: searchParams.get("maxBirthYear") ?? "",
+      ageGroup: parseAgeGroup(searchParams.get("age")),
     },
     page: parsePage(searchParams.get("page")),
     setSearch: (value: string) => {
@@ -110,12 +89,8 @@ function useMemberSearchParams() {
           next.append("career", career);
         }
 
-        if (filters.minBirthYear !== "") {
-          next.set("minBirthYear", filters.minBirthYear);
-        }
-
-        if (filters.maxBirthYear !== "") {
-          next.set("maxBirthYear", filters.maxBirthYear);
+        if (filters.ageGroup !== null) {
+          next.set("age", filters.ageGroup);
         }
 
         next.set("page", "1");
@@ -140,11 +115,7 @@ export function useMemberTable() {
   const { search, filters, page, ...setters } = useMemberSearchParams();
   const [debouncedSearch] = useDebouncedValue(search, 250);
   const searching = search !== debouncedSearch;
-  const birthYears = birthYearRange(filters);
-  const reversed = isReversedBirthYearRange(
-    filters.minBirthYear,
-    filters.maxBirthYear,
-  );
+  const birthYears = birthYearsForAgeGroup(filters.ageGroup);
 
   const members = useMembersQuery(
     debouncedSearch,
@@ -156,9 +127,9 @@ export function useMemberTable() {
       careers: filters.careers,
       ...birthYears,
     },
-    !searching && !reversed,
+    !searching,
   );
-  const loading = searching || (members.isPending && !reversed);
+  const loading = searching || members.isPending;
   const pageCount = Math.max(1, members.data?.pages ?? 0);
   const currentPage = Math.min(members.data?.page ?? page, pageCount);
 
@@ -178,7 +149,7 @@ export function useMemberTable() {
       filters.googler ||
       filters.genders.length > 0 ||
       filters.careers.length > 0 ||
-      Object.values(birthYears).some((year) => year !== undefined),
+      filters.ageGroup !== null,
     currentPage,
     pageCount,
     visibleMembers: loading ? [] : (members.data?.members ?? []),

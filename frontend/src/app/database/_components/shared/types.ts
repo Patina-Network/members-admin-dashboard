@@ -60,18 +60,24 @@ export type ArchiveMembersModalProps = {
   onClose: () => void;
 };
 
+export type AgeGroup = "17-22" | "23-25" | "26-34" | "35-44" | "45-plus";
+
 export type MemberFilters = {
   roles: MemberRole[];
   googler: boolean;
   genders: Gender[];
   careers: string[];
-  minBirthYear: string;
-  maxBirthYear: string;
+  ageGroup: AgeGroup | null;
 };
 
 export type FilterMenuProps = {
   filters: MemberFilters;
   onChange: (filters: MemberFilters) => void;
+};
+
+export type AgeFilterProps = {
+  ageGroup: AgeGroup | null;
+  onChange: (ageGroup: AgeGroup | null) => void;
 };
 
 export type CareerFilterProps = {

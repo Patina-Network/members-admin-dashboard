@@ -1888,68 +1888,84 @@ it("tags members at Google and filters by Googler and Recruitment Lead", async (
   expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("googler");
 });
 
-it("filters by gender and birth year range, together and alone", async () => {
+it("filters by gender and age group, together and alone", async () => {
+  const currentYear = new Date().getUTCFullYear();
   mockMemberPages([
     {
       ...member,
       member_id: 1,
-      email: "female1990@example.com",
+      email: "female20@example.com",
       gender: "female",
-      birth_year: 1990,
+      birth_year: currentYear - 20,
     },
     {
       ...member,
       member_id: 2,
-      email: "female2001@example.com",
+      email: "female28@example.com",
       gender: "female",
-      birth_year: 2001,
+      birth_year: currentYear - 28,
     },
     {
       ...member,
       member_id: 3,
-      email: "male1995@example.com",
+      email: "male22@example.com",
       gender: "male",
-      birth_year: 1995,
-    },
-    {
-      ...member,
-      member_id: 4,
-      email: "female1980@example.com",
-      gender: "female",
-      birth_year: 1980,
+      birth_year: currentYear - 22,
     },
   ]);
 
   renderPage(false, "/database?page=1");
   const user = userEvent.setup();
-  await screen.findByText("male1995@example.com");
+  await screen.findByText("male22@example.com");
 
   await user.click(screen.getByRole("button", { name: "Filters" }));
-  await user.click(screen.getByRole("checkbox", { name: "Female" }));
+  expect(screen.getByRole("radio", { name: "Any age" })).toBeChecked();
 
-  expect(await screen.findByText("3 matching members")).toBeInTheDocument();
-  expect(screen.queryByText("male1995@example.com")).not.toBeInTheDocument();
-
-  await user.type(screen.getByLabelText("Born from"), "1985");
+  await user.click(screen.getByRole("radio", { name: "17–22" }));
 
   expect(await screen.findByText("2 matching members")).toBeInTheDocument();
-  expect(screen.queryByText("female1980@example.com")).not.toBeInTheDocument();
+  expect(screen.queryByText("female28@example.com")).not.toBeInTheDocument();
 
-  await user.type(screen.getByLabelText("Born to"), "1995");
+  await user.click(screen.getByRole("checkbox", { name: "Female" }));
 
   expect(await screen.findByText("1 matching member")).toBeInTheDocument();
-  expect(screen.getByText("female1990@example.com")).toBeInTheDocument();
-  expect(screen.queryByText("female2001@example.com")).not.toBeInTheDocument();
+  expect(screen.getByText("female20@example.com")).toBeInTheDocument();
   expect(screen.getByLabelText("Current URL")).toHaveTextContent(
-    "gender=female&minBirthYear=1985&maxBirthYear=1995",
+    "gender=female&age=17-22",
   );
 
-  await user.click(screen.getByRole("checkbox", { name: "Female" }));
+  await user.click(screen.getByRole("radio", { name: "Any age" }));
 
   expect(await screen.findByText("2 matching members")).toBeInTheDocument();
-  expect(screen.getByText("female1990@example.com")).toBeInTheDocument();
-  expect(screen.getByText("male1995@example.com")).toBeInTheDocument();
+  expect(screen.getByText("female28@example.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("age=17");
 });
+
+it.each([
+  ["17-22", 22, 17],
+  ["23-25", 25, 23],
+  ["26-34", 34, 26],
+  ["35-44", 44, 35],
+  ["45-plus", null, 45],
+  ["unknown", null, null],
+])(
+  "requests the birth years for age=%s",
+  async (ageGroup, oldest, youngest) => {
+    const currentYear = new Date().getUTCFullYear();
+    mockMemberPages([member]);
+
+    renderPage(false, `/database?age=${ageGroup}`);
+
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    const query = vi.mocked(list).mock.lastCall?.[0]?.query;
+    expect(query?.min_birth_year).toBe(
+      oldest === null ? undefined : currentYear - oldest,
+    );
+    expect(query?.max_birth_year).toBe(
+      youngest === null ? undefined : currentYear - youngest,
+    );
+  },
+);
 
 it("filters by one or more careers listed by the server", async () => {
   vi.mocked(careerSuggestions).mockResolvedValue({
@@ -2056,53 +2072,6 @@ it("keeps a career from the URL removable when the lookup does not list it", asy
 
   expect(await screen.findByText("No careers found")).toBeInTheDocument();
   expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("career");
-});
-
-it.each(["Born from", "Born to"])(
-  "shows an error for an out-of-range year in %s",
-  async (label) => {
-    mockMemberPages([member]);
-
-    renderPage();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Filters" }));
-    const input = await screen.findByLabelText(label);
-
-    await user.type(input, "185");
-    expect(input).toBeValid();
-
-    await user.type(input, "0");
-    expect(input).toBeInvalid();
-    expect(screen.getByText("Enter a valid year")).toBeInTheDocument();
-
-    await user.clear(input);
-    await user.type(input, String(new Date().getUTCFullYear() + 1));
-    expect(input).toBeInvalid();
-
-    await user.clear(input);
-    await user.type(input, "1990");
-    expect(input).toBeValid();
-    expect(screen.queryByText("Enter a valid year")).not.toBeInTheDocument();
-  },
-);
-
-it("does not request members for a reversed birth year range", async () => {
-  mockMemberPages([member]);
-
-  renderPage(false, "/database?minBirthYear=2000&maxBirthYear=1990");
-  const user = userEvent.setup();
-
-  expect(
-    await screen.findByText("No members match these filters"),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(list).not.toHaveBeenCalled();
-
-  await user.click(screen.getByRole("button", { name: "Filters" }));
-
-  expect(
-    await screen.findByText("Must not be before Born from"),
-  ).toBeInTheDocument();
 });
 
 it.each(["/database?page=2", "/database?page=2&search=Ada&role=mentor"])(

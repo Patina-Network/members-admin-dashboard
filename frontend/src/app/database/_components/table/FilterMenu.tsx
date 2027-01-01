@@ -11,7 +11,7 @@ import {
   isMemberRole,
   roleOptions,
 } from "@/app/database/_components/shared/memberRoles";
-import { BirthYearFilter } from "@/app/database/_components/table/BirthYearFilter";
+import { AgeFilter } from "@/app/database/_components/table/AgeFilter";
 import { CareerFilter } from "@/app/database/_components/table/CareerFilter";
 
 export function FilterMenu({ filters, onChange }: FilterMenuProps) {
@@ -45,7 +45,12 @@ export function FilterMenu({ filters, onChange }: FilterMenuProps) {
                 onChange({ ...filters, googler: event.currentTarget.checked });
               }}
             />
-            <BirthYearFilter filters={filters} onChange={onChange} />
+            <AgeFilter
+              ageGroup={filters.ageGroup}
+              onChange={(ageGroup) => {
+                onChange({ ...filters, ageGroup });
+              }}
+            />
           </Stack>
           <Stack>
             <Checkbox.Group
