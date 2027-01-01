@@ -12,7 +12,7 @@ const anyAge = "any";
 export function AgeFilter({ ageGroup, onChange }: AgeFilterProps) {
   return (
     <Radio.Group
-      label="Age"
+      label="Age this year"
       value={ageGroup ?? anyAge}
       onChange={(value) => {
         onChange(parseAgeGroup(value));

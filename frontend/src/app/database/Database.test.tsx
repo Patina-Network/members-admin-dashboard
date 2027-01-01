@@ -183,12 +183,13 @@ function matchesDemographics(
   query: NonNullable<ListData["query"]> = {},
 ) {
   const genders = query.genders?.split(",") ?? [];
-  const careers = query.careers ?? [];
+  const careers = query.careers?.map((career) => career.toLowerCase()) ?? [];
   const { min_birth_year: min, max_birth_year: max } = query;
 
   return (
     (genders.length === 0 || genders.includes(row.gender ?? "")) &&
-    (careers.length === 0 || careers.includes(row.career ?? "")) &&
+    (careers.length === 0 ||
+      careers.includes(row.career?.toLowerCase() ?? "")) &&
     (min === undefined || (row.birth_year ?? -Infinity) >= min) &&
     (max === undefined || (row.birth_year ?? Infinity) <= max)
   );
@@ -2057,9 +2058,16 @@ it("filters by one or more careers listed by the server", async () => {
   expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("career");
 });
 
-it("capitalizes career labels and merges spellings that differ only in the first letter", async () => {
+it("capitalizes career labels and merges spellings that differ only in case", async () => {
   vi.mocked(careerSuggestions).mockResolvedValue({
-    data: { suggestions: ["engineer", "Engineer", "software engineer 2"] },
+    data: {
+      suggestions: [
+        "engineer",
+        "Engineer",
+        "software engineer 2",
+        "Software Engineer 2",
+      ],
+    },
     request: new Request("http://localhost/api/suggestions/careers"),
     response,
   });
@@ -2088,6 +2096,65 @@ it("capitalizes career labels and merges spellings that differ only in the first
 
   expect(await screen.findByText("none@example.com")).toBeInTheDocument();
   expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("career");
+});
+
+it("shows a failed career lookup, keeps the selection and retries when the menu reopens", async () => {
+  vi.mocked(careerSuggestions).mockRejectedValueOnce(new Error("offline"));
+  mockMemberPages([member]);
+
+  renderPage(false, "/database?career=Astronaut");
+  const user = userEvent.setup();
+  const filtersButton = screen.getByRole("button", { name: "Filters" });
+  await user.click(filtersButton);
+
+  expect(await screen.findByText("Couldn't load careers")).toBeInTheDocument();
+  expect(screen.queryByText("No careers found")).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Astronaut" })).toBeChecked();
+
+  vi.mocked(careerSuggestions).mockResolvedValue({
+    data: { suggestions: ["Designer"] },
+    request: new Request("http://localhost/api/suggestions/careers"),
+    response,
+  });
+  await user.click(filtersButton);
+  await waitFor(() =>
+    expect(screen.queryByText("Couldn't load careers")).not.toBeInTheDocument(),
+  );
+  await user.click(filtersButton);
+
+  expect(
+    await screen.findByRole("checkbox", { name: "Designer" }),
+  ).toBeInTheDocument();
+});
+
+it("searches the server for careers and keeps selected ones while searching", async () => {
+  vi.mocked(careerSuggestions).mockImplementation(async (options) => ({
+    data: {
+      suggestions:
+        options?.query?.query === "astro" ? ["Astronaut"] : ["Designer"],
+    },
+    request: new Request("http://localhost/api/suggestions/careers"),
+    response,
+  }));
+  mockMemberPages([member]);
+
+  renderPage(false, "/database?page=1");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Designer" }));
+  await user.type(
+    screen.getByRole("searchbox", { name: "Search careers" }),
+    "astro",
+  );
+  await user.click(await screen.findByRole("checkbox", { name: "Astronaut" }));
+
+  expect(screen.getByRole("checkbox", { name: "Designer" })).toBeChecked();
+  expect(careerSuggestions).toHaveBeenLastCalledWith(
+    expect.objectContaining({ query: { query: "astro", limit: 50 } }),
+  );
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+    "career=Astronaut&career=Designer",
+  );
 });
 
 it("keeps a career from the URL removable when the lookup does not list it", async () => {

@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import {
+  careerSuggestionsOptions,
   careerSuggestionsQueryKey,
   companySuggestionsQueryKey,
   industrySuggestionsQueryKey,
@@ -19,16 +20,24 @@ const sources = {
   industries: { fetch: industrySuggestions, key: industrySuggestionsQueryKey },
 } as const;
 
+const maxCareerOptions = 50;
+
+export const useCareerOptionsQuery = (query: string) =>
+  useQuery({
+    ...careerSuggestionsOptions({ query: { query, limit: maxCareerOptions } }),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
+    select: ({ suggestions }) => suggestions,
+  });
+
 export const useOptionalSuggestionsQuery = (
   kind: SuggestionKind,
   query: string,
   enabled: boolean,
-  limit?: number,
 ) => {
   const source = sources[kind];
-  const options = {
-    query: { query, ...(limit !== undefined && { limit }) },
-  };
+  const options = { query: { query } };
 
   return useQuery({
     queryKey: source.key(options),
