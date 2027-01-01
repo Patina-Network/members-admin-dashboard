@@ -1975,15 +1975,13 @@ it("clears every filter at once and keeps the search", async () => {
 
   renderPage(
     false,
-    `/database?search=${member.first_name}&role=mentor&googler=true&gender=female&career=Designer&age=early_career`,
+    `/database?search=${member.first_name}&role=mentor&googler=true&gender=female&career=Designer&age=26-34`,
   );
   const user = userEvent.setup();
   expect(await screen.findByText("0 matching members")).toBeInTheDocument();
 
   await user.click(screen.getByRole("button", { name: "Filters" }));
-  expect(
-    await screen.findByRole("radio", { name: "26–34 (Early career)" }),
-  ).toBeChecked();
+  expect(await screen.findByRole("radio", { name: "26–34" })).toBeChecked();
   expect(
     await screen.findByRole("checkbox", { name: "Designer" }),
   ).toBeChecked();
