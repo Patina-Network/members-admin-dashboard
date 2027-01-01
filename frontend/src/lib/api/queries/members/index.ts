@@ -233,6 +233,7 @@ type MemberListFilters = {
   roles?: string[];
   googler?: boolean;
   genders?: string[];
+  careers?: string[];
   minBirthYear?: number | undefined;
   maxBirthYear?: number | undefined;
 };
@@ -247,6 +248,7 @@ export const useMembersQuery = (
     roles = [],
     googler = false,
     genders = [],
+    careers = [],
     minBirthYear,
     maxBirthYear,
   } = filters;
@@ -258,6 +260,7 @@ export const useMembersQuery = (
     roles: [...roles].sort().join(","),
     ...(googler && { googler }),
     ...(genders.length > 0 && { genders: [...genders].sort().join(",") }),
+    ...(careers.length > 0 && { careers: [...careers].sort() }),
     ...(minBirthYear !== undefined && { min_birth_year: minBirthYear }),
     ...(maxBirthYear !== undefined && { max_birth_year: maxBirthYear }),
   };

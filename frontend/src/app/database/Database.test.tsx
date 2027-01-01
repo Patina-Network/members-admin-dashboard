@@ -183,10 +183,13 @@ function matchesDemographics(
   query: NonNullable<ListData["query"]> = {},
 ) {
   const genders = query.genders?.split(",") ?? [];
+  const careers = query.careers?.map((career) => career.toLowerCase()) ?? [];
   const { min_birth_year: min, max_birth_year: max } = query;
 
   return (
     (genders.length === 0 || genders.includes(row.gender ?? "")) &&
+    (careers.length === 0 ||
+      careers.includes(row.career?.toLowerCase() ?? "")) &&
     (min === undefined || (row.birth_year ?? -Infinity) >= min) &&
     (max === undefined || (row.birth_year ?? Infinity) <= max)
   );
@@ -1886,114 +1889,287 @@ it("tags members at Google and filters by Googler and Recruitment Lead", async (
   expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("googler");
 });
 
-it("filters by gender and birth year range, together and alone", async () => {
+it("filters by gender and age group, together and alone", async () => {
+  const currentYear = new Date().getUTCFullYear();
   mockMemberPages([
     {
       ...member,
       member_id: 1,
-      email: "female1990@example.com",
+      email: "female20@example.com",
       gender: "female",
-      birth_year: 1990,
+      birth_year: currentYear - 20,
     },
     {
       ...member,
       member_id: 2,
-      email: "female2001@example.com",
+      email: "female28@example.com",
       gender: "female",
-      birth_year: 2001,
+      birth_year: currentYear - 28,
     },
     {
       ...member,
       member_id: 3,
-      email: "male1995@example.com",
+      email: "male22@example.com",
       gender: "male",
-      birth_year: 1995,
-    },
-    {
-      ...member,
-      member_id: 4,
-      email: "female1980@example.com",
-      gender: "female",
-      birth_year: 1980,
+      birth_year: currentYear - 22,
     },
   ]);
 
   renderPage(false, "/database?page=1");
   const user = userEvent.setup();
-  await screen.findByText("male1995@example.com");
+  await screen.findByText("male22@example.com");
 
   await user.click(screen.getByRole("button", { name: "Filters" }));
-  await user.click(screen.getByRole("checkbox", { name: "Female" }));
+  expect(screen.getByRole("radio", { name: "Any age" })).toBeChecked();
 
-  expect(await screen.findByText("3 matching members")).toBeInTheDocument();
-  expect(screen.queryByText("male1995@example.com")).not.toBeInTheDocument();
-
-  await user.type(screen.getByLabelText("Born from"), "1985");
+  await user.click(screen.getByRole("radio", { name: "17–22" }));
 
   expect(await screen.findByText("2 matching members")).toBeInTheDocument();
-  expect(screen.queryByText("female1980@example.com")).not.toBeInTheDocument();
+  expect(screen.queryByText("female28@example.com")).not.toBeInTheDocument();
 
-  await user.type(screen.getByLabelText("Born to"), "1995");
+  await user.click(screen.getByRole("checkbox", { name: "Female" }));
 
   expect(await screen.findByText("1 matching member")).toBeInTheDocument();
-  expect(screen.getByText("female1990@example.com")).toBeInTheDocument();
-  expect(screen.queryByText("female2001@example.com")).not.toBeInTheDocument();
+  expect(screen.getByText("female20@example.com")).toBeInTheDocument();
   expect(screen.getByLabelText("Current URL")).toHaveTextContent(
-    "gender=female&minBirthYear=1985&maxBirthYear=1995",
+    "gender=female&age=17-22",
   );
 
-  await user.click(screen.getByRole("checkbox", { name: "Female" }));
+  await user.click(screen.getByRole("radio", { name: "Any age" }));
 
   expect(await screen.findByText("2 matching members")).toBeInTheDocument();
-  expect(screen.getByText("female1990@example.com")).toBeInTheDocument();
-  expect(screen.getByText("male1995@example.com")).toBeInTheDocument();
+  expect(screen.getByText("female28@example.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("age=17");
 });
 
-it.each(["Born from", "Born to"])(
-  "shows an error for an out-of-range year in %s",
-  async (label) => {
+it.each([
+  ["17-22", 22, 17],
+  ["23-25", 25, 23],
+  ["26-34", 34, 26],
+  ["35-44", 44, 35],
+  ["45-plus", null, 45],
+  ["unknown", null, null],
+])(
+  "requests the birth years for age=%s",
+  async (ageGroup, oldest, youngest) => {
+    const currentYear = new Date().getUTCFullYear();
     mockMemberPages([member]);
 
-    renderPage();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Filters" }));
-    const input = await screen.findByLabelText(label);
+    renderPage(false, `/database?age=${ageGroup}`);
 
-    await user.type(input, "185");
-    expect(input).toBeValid();
-
-    await user.type(input, "0");
-    expect(input).toBeInvalid();
-    expect(screen.getByText("Enter a valid year")).toBeInTheDocument();
-
-    await user.clear(input);
-    await user.type(input, String(new Date().getUTCFullYear() + 1));
-    expect(input).toBeInvalid();
-
-    await user.clear(input);
-    await user.type(input, "1990");
-    expect(input).toBeValid();
-    expect(screen.queryByText("Enter a valid year")).not.toBeInTheDocument();
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    const query = vi.mocked(list).mock.lastCall?.[0]?.query;
+    expect(query?.min_birth_year).toBe(
+      oldest === null ? undefined : currentYear - oldest,
+    );
+    expect(query?.max_birth_year).toBe(
+      youngest === null ? undefined : currentYear - youngest,
+    );
   },
 );
 
-it("does not request members for a reversed birth year range", async () => {
-  mockMemberPages([member]);
+it("clears every filter at once and keeps the search", async () => {
+  mockMemberPages([
+    { ...member, member_id: 1, email: "first@example.com" },
+    { ...member, member_id: 2, email: "second@example.com" },
+  ]);
 
-  renderPage(false, "/database?minBirthYear=2000&maxBirthYear=1990");
+  renderPage(
+    false,
+    `/database?search=${member.first_name}&role=mentor&googler=true&gender=female&career=Designer&age=26-34`,
+  );
   const user = userEvent.setup();
+  expect(await screen.findByText("0 matching members")).toBeInTheDocument();
 
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  expect(await screen.findByRole("radio", { name: "26–34" })).toBeChecked();
   expect(
-    await screen.findByText("No members match these filters"),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(list).not.toHaveBeenCalled();
+    await screen.findByRole("checkbox", { name: "Designer" }),
+  ).toBeChecked();
 
+  await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+  expect(await screen.findByText("2 matching members")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Any age" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Mentor" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Googler" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Female" })).not.toBeChecked();
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+    `/database?search=${member.first_name}&page=1`,
+  );
+});
+
+it("filters by one or more careers listed by the server", async () => {
+  vi.mocked(careerSuggestions).mockResolvedValue({
+    data: { suggestions: ["Designer", "Engineer, Senior"] },
+    request: new Request("http://localhost/api/suggestions/careers"),
+    response,
+  });
+  mockMemberPages([
+    {
+      ...member,
+      member_id: 1,
+      email: "engineer@example.com",
+      career: "Engineer, Senior",
+    },
+    {
+      ...member,
+      member_id: 2,
+      email: "designer@example.com",
+      career: "Designer",
+    },
+    { ...member, member_id: 3, email: "none@example.com", career: null },
+  ]);
+
+  renderPage(false, "/database?page=1");
+  const user = userEvent.setup();
+  await screen.findByText("none@example.com");
+
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  await user.click(
+    await screen.findByRole("checkbox", { name: "Engineer, Senior" }),
+  );
+
+  expect(careerSuggestions).toHaveBeenCalledWith(
+    expect.objectContaining({ query: { query: "", limit: 50 } }),
+  );
+  expect(await screen.findByText("1 matching member")).toBeInTheDocument();
+  expect(screen.getByText("engineer@example.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+    "career=Engineer%2C+Senior",
+  );
+
+  await user.click(screen.getByRole("checkbox", { name: "Designer" }));
+
+  expect(await screen.findByText("2 matching members")).toBeInTheDocument();
+  expect(screen.queryByText("none@example.com")).not.toBeInTheDocument();
+  expect(list).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      query: expect.objectContaining({
+        careers: ["Designer", "Engineer, Senior"],
+      }),
+    }),
+  );
+
+  await user.click(screen.getByRole("checkbox", { name: "Designer" }));
+  await user.click(screen.getByRole("checkbox", { name: "Engineer, Senior" }));
+
+  expect(await screen.findByText("none@example.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("career");
+});
+
+it("capitalizes career labels and merges spellings that differ only in case", async () => {
+  vi.mocked(careerSuggestions).mockResolvedValue({
+    data: {
+      suggestions: [
+        "engineer",
+        "Engineer",
+        "software engineer 2",
+        "Software Engineer 2",
+      ],
+    },
+    request: new Request("http://localhost/api/suggestions/careers"),
+    response,
+  });
+  mockMemberPages([
+    { ...member, member_id: 1, email: "lower@example.com", career: "engineer" },
+    { ...member, member_id: 2, email: "upper@example.com", career: "Engineer" },
+    { ...member, member_id: 3, email: "none@example.com", career: null },
+  ]);
+
+  renderPage(false, "/database?page=1");
+  const user = userEvent.setup();
+  await screen.findByText("none@example.com");
   await user.click(screen.getByRole("button", { name: "Filters" }));
 
   expect(
-    await screen.findByText("Must not be before Born from"),
+    await screen.findByRole("checkbox", { name: "Software engineer 2" }),
   ).toBeInTheDocument();
+
+  await user.click(screen.getByRole("checkbox", { name: "Engineer" }));
+
+  expect(await screen.findByText("2 matching members")).toBeInTheDocument();
+  expect(screen.getByText("lower@example.com")).toBeInTheDocument();
+  expect(screen.getByText("upper@example.com")).toBeInTheDocument();
+
+  await user.click(screen.getByRole("checkbox", { name: "Engineer" }));
+
+  expect(await screen.findByText("none@example.com")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("career");
+});
+
+it("shows a failed career lookup, keeps the selection and retries when the menu reopens", async () => {
+  vi.mocked(careerSuggestions).mockRejectedValueOnce(new Error("offline"));
+  mockMemberPages([member]);
+
+  renderPage(false, "/database?career=Astronaut");
+  const user = userEvent.setup();
+  const filtersButton = screen.getByRole("button", { name: "Filters" });
+  await user.click(filtersButton);
+
+  expect(await screen.findByText("Couldn't load careers")).toBeInTheDocument();
+  expect(screen.queryByText("No careers found")).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Astronaut" })).toBeChecked();
+
+  vi.mocked(careerSuggestions).mockResolvedValue({
+    data: { suggestions: ["Designer"] },
+    request: new Request("http://localhost/api/suggestions/careers"),
+    response,
+  });
+  await user.click(filtersButton);
+  await waitFor(() =>
+    expect(screen.queryByText("Couldn't load careers")).not.toBeInTheDocument(),
+  );
+  await user.click(filtersButton);
+
+  expect(
+    await screen.findByRole("checkbox", { name: "Designer" }),
+  ).toBeInTheDocument();
+});
+
+it("searches the server for careers and keeps selected ones while searching", async () => {
+  vi.mocked(careerSuggestions).mockImplementation(async (options) => ({
+    data: {
+      suggestions:
+        options?.query?.query === "astro" ? ["Astronaut"] : ["Designer"],
+    },
+    request: new Request("http://localhost/api/suggestions/careers"),
+    response,
+  }));
+  mockMemberPages([member]);
+
+  renderPage(false, "/database?page=1");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  await user.click(await screen.findByRole("checkbox", { name: "Designer" }));
+  await user.type(
+    screen.getByRole("searchbox", { name: "Search careers" }),
+    "astro",
+  );
+  await user.click(await screen.findByRole("checkbox", { name: "Astronaut" }));
+
+  expect(screen.getByRole("checkbox", { name: "Designer" })).toBeChecked();
+  expect(careerSuggestions).toHaveBeenLastCalledWith(
+    expect.objectContaining({ query: { query: "astro", limit: 50 } }),
+  );
+  expect(screen.getByLabelText("Current URL")).toHaveTextContent(
+    "career=Astronaut&career=Designer",
+  );
+});
+
+it("keeps a career from the URL removable when the lookup does not list it", async () => {
+  mockMemberPages([{ ...member, career: "Designer" }]);
+
+  renderPage(false, "/database?career=Astronaut");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  const astronaut = await screen.findByRole("checkbox", { name: "Astronaut" });
+  expect(astronaut).toBeChecked();
+
+  await user.click(astronaut);
+
+  expect(await screen.findByText("No careers found")).toBeInTheDocument();
+  expect(screen.getByLabelText("Current URL")).not.toHaveTextContent("career");
 });
 
 it.each(["/database?page=2", "/database?page=2&search=Ada&role=mentor"])(
